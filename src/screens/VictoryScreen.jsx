@@ -11,7 +11,7 @@ function formatFlightTime(elapsedMs) {
   return `${minutes}:${seconds}`;
 }
 
-export function VictoryScreen({ planet, stage, snapshot, bestScore, defeated = false, onContinue, onRetry }) {
+export function VictoryScreen({ planet, stage, snapshot, bestScore, defeated = false, onContinue, onRetry, nextLabel, onNext, endingLocked }) {
   const titleRef = useRef(null);
 
   useEffect(() => { titleRef.current?.focus(); }, []);
@@ -62,9 +62,11 @@ export function VictoryScreen({ planet, stage, snapshot, bestScore, defeated = f
             ))}
           </dl>
         ) : null}
+        {endingLocked && <p className="victory-screen__ending-hint">Conclua os cuidados das plantas no Laboratório para liberar o final da missão.</p>}
         <div className="victory-screen__actions">
+          {onNext ? <button className="btn" type="button" data-menu-start onClick={onNext}>{nextLabel}</button> : null}
           {onRetry ? <button className="btn" type="button" onClick={onRetry}>Voar novamente</button> : null}
-          <button className={onRetry ? "btn btn--ghost" : "btn"} type="button" data-menu-start onClick={onContinue}>
+          <button className={onRetry || onNext ? "btn btn--ghost" : "btn"} type="button" data-menu-start={!onNext || undefined} onClick={onContinue}>
             <img className="victory-screen__return-icon" src={getHudAssetUrl("victory/return.webp", APP_BASE)} alt="" />
             Voltar à seleção de fases
           </button>

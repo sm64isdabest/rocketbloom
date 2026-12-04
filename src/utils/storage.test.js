@@ -20,18 +20,18 @@ function memoryStorage(seed = {}) {
 
 test("reiniciar a campanha reativa a introdução e o tutorial de voo", () => {
   const profile = createDefaultProgress();
-  assert.deepEqual(profile.onboarding, { missionSeen: false, earthTutorialSeen: false });
+  assert.deepEqual(profile.onboarding, { missionSeen: false, earthTutorialSeen: false, earthEndlessSeen: false, campaignEndingSeen: false });
   profile.onboarding.missionSeen = true;
   profile.onboarding.earthTutorialSeen = true;
   profile.settings.controlMode = "keyboard";
   const storage = memoryStorage();
   assert.ok(saveProgress(profile, storage).ok);
   const saved = loadProgress(storage).progress;
-  assert.deepEqual(saved.onboarding, { missionSeen: true, earthTutorialSeen: true });
+  assert.deepEqual(saved.onboarding, { missionSeen: true, earthTutorialSeen: true, earthEndlessSeen: false, campaignEndingSeen: false });
 
   const reset = progressStorage.resetSavedProgress(saved, storage);
   assert.ok(reset.ok);
-  assert.deepEqual(loadProgress(storage).progress.onboarding, { missionSeen: false, earthTutorialSeen: false });
+  assert.deepEqual(loadProgress(storage).progress.onboarding, { missionSeen: false, earthTutorialSeen: false, earthEndlessSeen: false, campaignEndingSeen: false });
   assert.equal(reset.progress.settings.controlMode, "keyboard");
 });
 
@@ -57,7 +57,7 @@ test("um perfil antigo que já voou não repete a introdução nem o tutorial", 
   const legacy = { ...createDefaultProgress(), processedRunIds: ["voo-anterior"] };
   delete legacy.onboarding;
   const storage = memoryStorage({ [STORAGE_KEY]: JSON.stringify(legacy) });
-  assert.deepEqual(loadProgress(storage).progress.onboarding, { missionSeen: true, earthTutorialSeen: true });
+  assert.deepEqual(loadProgress(storage).progress.onboarding, { missionSeen: true, earthTutorialSeen: true, earthEndlessSeen: false, campaignEndingSeen: false });
 });
 
 test("a preferência de decorações do Cofre sobrevive ao recarregar e o perfil antigo começa com elas visíveis", () => {
@@ -79,12 +79,12 @@ test("cosméticos do foguete começam desligados em perfis antigos e são carreg
   assert.ok(saveProgress(legacy, storage).ok);
   assert.deepEqual(loadProgress(storage).progress.settings.rocketCosmetics, { antenna: true });
   const equipped = { antenna: true, skin: true, trail: true, aura: true };
-  assert.deepEqual(getEquippedRocketCosmetics(19, equipped), []);
-  assert.deepEqual(getEquippedRocketCosmetics(20, equipped), ["antenna"]);
-  assert.deepEqual(getEquippedRocketCosmetics(45, equipped), ["antenna", "skin"]);
-  assert.deepEqual(getEquippedRocketCosmetics(75, equipped), ["antenna", "skin", "trail"]);
-  assert.deepEqual(getEquippedRocketCosmetics(149, equipped), ["antenna", "skin", "trail"]);
-  assert.deepEqual(getEquippedRocketCosmetics(150, equipped), ["antenna", "skin", "trail", "aura"]);
+  assert.deepEqual(getEquippedRocketCosmetics(21, equipped), []);
+  assert.deepEqual(getEquippedRocketCosmetics(22, equipped), ["antenna"]);
+  assert.deepEqual(getEquippedRocketCosmetics(50, equipped), ["antenna", "skin"]);
+  assert.deepEqual(getEquippedRocketCosmetics(82, equipped), ["antenna", "skin", "trail"]);
+  assert.deepEqual(getEquippedRocketCosmetics(164, equipped), ["antenna", "skin", "trail"]);
+  assert.deepEqual(getEquippedRocketCosmetics(165, equipped), ["antenna", "skin", "trail", "aura"]);
 });
 
 test("perfil antigo descarta diamantes e preserva ouro e progresso", () => {
@@ -109,15 +109,15 @@ test("ouro, depósitos ainda não vistos e metas vistas sobrevivem ao recarregar
 
 test("terminar uma animação preserva o saldo acrescentado por outra aba depois que ela começou", () => {
   const storage = memoryStorage();
-  const openTab = { ...createDefaultProgress(), gold: { total: 20, seenTotal: 0 } };
+  const openTab = { ...createDefaultProgress(), gold: { total: 22, seenTotal: 0 } };
   assert.ok(saveProgress(openTab, storage).ok);
   assert.ok(saveProgress({ ...openTab, coins: 12, gold: creditGold(openTab.gold, 1000) }, storage).ok);
   const result = progressStorage.updateSavedProgress(openTab, (current) => ({
-    ...current, gold: acknowledgeGold(current.gold, 20),
+    ...current, gold: acknowledgeGold(current.gold, 22),
   }), { storage });
   assert.ok(result.ok);
   const saved = loadProgress(storage).progress;
-  assert.deepEqual(saved.gold, { total: 1020, seenTotal: 20, seenGoalIds: ["aurora"] });
+  assert.deepEqual(saved.gold, { total: 1022, seenTotal: 22, seenGoalIds: ["aurora"] });
   assert.equal(saved.coins, 12);
 });
 

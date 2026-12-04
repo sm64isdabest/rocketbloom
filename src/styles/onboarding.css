@@ -198,3 +198,12 @@
 }
 .motion-reduced .phase-selection-guide__target::before,
 .motion-reduced .phase-selection-guide__target img { animation: none; }
+
+.phase-selection-guide--endless .phase-selection-guide__target::before { border-radius: 16px; }
+.phase-selection-guide--endless .phase-selection-guide__target img,
+.phase-selection-guide--previous-planet .phase-selection-guide__target img {
+  width: max(42px, 67%); height: max(42px, 67%);
+}
+@media (orientation: portrait) {
+  .phase-selection-guide--endless .phase-selection-guide__target img { top: 44%; }
+}

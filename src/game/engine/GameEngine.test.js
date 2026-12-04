@@ -507,7 +507,7 @@ test("velocidade zerada causa derrota e uma fase concluída causa vitória", () 
   });
 });
 
-test("a vitória congela a partida e o foguete sai pelo topo antes de liberar o resultado", () => {
+test("a vitória mantém o tráfego sem colisões enquanto o foguete sai pelo topo", () => {
   withCanvasEnvironment(({ canvas, scheduled, strokeRects, translations, drawnImages }) => {
     const events = [];
     const engine = new GameEngine(engineOptions(canvas, {
@@ -515,6 +515,15 @@ test("a vitória congela a partida e o foguete sai pelo topo antes de liberar o 
       onVictoryLaunchComplete: () => events.push(["launch-complete"]),
     }, { durationMs: 10 }));
     engine.showHitboxes = true;
+    const obstacle = new Obstacle({ id: "asteroid", x: engine.rocket.x, y: engine.rocket.y, width: 44, height: 44 });
+    const coin = new Collectible({ x: engine.rocket.x, y: engine.rocket.y, width: 25, height: 25, speed: 60 });
+    engine.obstacles.push(obstacle);
+    engine.collectibles.push(coin);
+    engine.collectibleAcc = 10000;
+    const initialLaserY = engine.answerLasers[0].y;
+    const initialAnswerY = engine.answers[0].y;
+    const initialCoinY = coin.y;
+    const initialObstacleY = obstacle.y;
     engine.start();
     engine.tick(0.02);
 
@@ -535,7 +544,11 @@ test("a vitória congela a partida e o foguete sai pelo topo antes de liberar o 
     assert.notDeepEqual(engine.speedStreaks.map(({ y }) => y), streaksBeforeLaunch, "os rastros também continuam em movimento");
     assert.equal(translations.some(([x, y]) => x === 0 && y < 0), false, "o foguete carrega antes de subir");
     assert.equal(strokeRects.some(({ color }) => color === "#fb7185"), false, "a decolagem não deixa uma hitbox separada no cenário");
-    assert.equal(drawnImages.some(({ src }) => src?.includes("/lasers/")), false, "a rota da decolagem fica livre de lasers");
+    assert.ok(drawnImages.some(({ src }) => src?.includes("/lasers/")), "as alternativas continuam no voo");
+    assert.ok(engine.answerLasers[0].y > initialLaserY && engine.answers[0].y > initialAnswerY);
+    assert.ok(coin.alive && coin.y > initialCoinY && engine.collectibles.length === 1);
+    assert.ok(obstacle.alive && obstacle.y > initialObstacleY);
+    assert.equal(snapshot.coins, 0);
     assert.equal(events.length, 1, "a tela de resultado espera a decolagem");
 
     const lastRise = () => -translations.findLast(([x]) => x === 0)[1];
@@ -1418,6 +1431,26 @@ test("faixas anunciadas e atalhos usam a mesma ordem da esquerda para a direita"
     assert.equal(engine.selectAnswerLane(correct.lane), true);
     assert.equal(engine.getSnapshot().answerResult.correct, true);
     assert.equal(engine.selectAnswerLane(correct.lane), false, "uma escolha por rodada");
+    engine.stop();
+  });
+});
+
+test("gelo racha no contato e se despedaça sem dano ao foguete", () => {
+  withCanvasEnvironment(({ canvas, drawnImages }) => {
+    const engine = new GameEngine(engineOptions(canvas, {}, { initialQuestionDelayMs: 3000 }));
+    const obstacle = new Obstacle({ id: "asteroid", x: engine.rocket.x, y: engine.rocket.y, width: 44, height: 44 });
+    engine.obstacles.push(obstacle);
+    obstacle.x = engine.rocket.x + engine.rocket.width + 3;
+    assert.ok(!aabbOverlaps(engine.rocket, obstacle.collisionBox));
+    engine.receivePowerUp("freeze");
+    const speed = engine.getFlightSpeed();
+    engine.tick(0.02);
+    assert.ok(obstacle.shatterRemaining > 0);
+    assert.ok(drawnImages.some(({ src }) => src?.endsWith("/ice-cube.webp")));
+    assert.equal(engine.getFlightSpeed(), speed);
+    tickFor(engine, 220);
+    assert.equal(engine.obstacles.includes(obstacle), false);
+    assert.ok(engine.particles.some(({ color }) => color === "#b4efff"));
     engine.stop();
   });
 });

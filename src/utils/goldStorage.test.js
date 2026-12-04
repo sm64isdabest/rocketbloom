@@ -4,19 +4,19 @@ import { getCrossedGoals, getGoalProgress, getGoldMeterProgress, getHighestGoldG
 import { acknowledgeGold, creditGold, creditNextGoldGoal, createGoldStorage, hasUnseenGoldGoals } from "./goldStorage.js";
 
 test("metas incluem todos os desbloqueios cruzados e apontam para a próxima decoração", () => {
-  assert.deepEqual(getCrossedGoals(19, 76).map(({ amount }) => amount), [20, 45, 75]);
-  assert.deepEqual(getCrossedGoals(20, 44), []);
-  assert.equal(getNextGoldGoal(20).amount, 45);
-  assert.equal(getNextGoldGoal(150), null);
+  assert.deepEqual(getCrossedGoals(19, 83).map(({ amount }) => amount), [22, 50, 82]);
+  assert.deepEqual(getCrossedGoals(22, 49), []);
+  assert.equal(getNextGoldGoal(22).amount, 50);
+  assert.equal(getNextGoldGoal(165), null);
   assert.equal(getGoalProgress(750, 600), 1);
   assert.equal(getGoalProgress(75, 100), 0.75);
 });
 
 test("a barra global avança continuamente ao cruzar cada marcador", () => {
   assert.equal(getGoldMeterProgress(0), 0);
-  assert.equal(getGoldMeterProgress(20), 0.2);
-  assert.equal(getGoldMeterProgress(32.5), 0.3);
-  for (const goal of [20, 45, 75, 110, 150]) {
+  assert.equal(getGoldMeterProgress(22), 0.2);
+  assert.equal(getGoldMeterProgress(36), 0.3);
+  for (const goal of [22, 50, 82, 120, 165]) {
     assert.ok(getGoldMeterProgress(goal - 1) < getGoldMeterProgress(goal));
     assert.ok(getGoldMeterProgress(goal) <= getGoldMeterProgress(goal + 1));
   }
@@ -26,7 +26,7 @@ test("a barra global avança continuamente ao cruzar cada marcador", () => {
 test("o maior tesouro corresponde ao saldo exibido e o debug credita até a próxima meta", () => {
   let gold = creditGold(createGoldStorage(), 19);
   assert.equal(getHighestGoldGoal(gold.total), null);
-  for (const [index, amount] of [20, 45, 75, 110, 150].entries()) {
+  for (const [index, amount] of [22, 50, 82, 120, 165].entries()) {
     gold = creditNextGoldGoal(gold);
     assert.equal(gold.total, amount);
     assert.equal(getHighestGoldGoal(gold.total).treasure.level, index + 1);
@@ -37,22 +37,22 @@ test("o maior tesouro corresponde ao saldo exibido e o debug credita até a pró
 test("a novidade aparece apenas para metas ganhas e é removida ao ver as imagens", () => {
   const initial = createGoldStorage({ total: 19, seenTotal: 15 });
   assert.equal(hasUnseenGoldGoals(initial), false);
-  const gold = creditGold(initial, 56);
+  const gold = creditGold(initial, 63);
   assert.ok(hasUnseenGoldGoals(gold));
-  const firstSeen = acknowledgeGold(gold, 20);
+  const firstSeen = acknowledgeGold(gold, 22);
   assert.deepEqual(firstSeen.seenGoalIds, ["aurora"]);
   assert.ok(hasUnseenGoldGoals(firstSeen));
   const allSeen = acknowledgeGold(firstSeen, gold.total);
   assert.deepEqual(allSeen.seenGoalIds, ["aurora", "stars", "saturn"]);
   assert.equal(hasUnseenGoldGoals(allSeen), false);
-  assert.equal(acknowledgeGold(allSeen, 20), allSeen);
+  assert.equal(acknowledgeGold(allSeen, 22), allSeen);
 });
 
 test("o save antigo migra as metas vistas e descarta referências corrompidas", () => {
-  const migrated = createGoldStorage({ total: 90, seenTotal: 45 });
+  const migrated = createGoldStorage({ total: 90, seenTotal: 50 });
   assert.deepEqual(migrated.seenGoalIds, ["aurora", "stars"]);
   assert.ok(hasUnseenGoldGoals(migrated));
-  const normalized = createGoldStorage({ total: 20, seenTotal: 20, seenGoalIds: ["aurora", "aurora", "saturn", "unknown"] });
+  const normalized = createGoldStorage({ total: 22, seenTotal: 22, seenGoalIds: ["aurora", "aurora", "saturn", "unknown"] });
   assert.deepEqual(normalized.seenGoalIds, ["aurora"]);
   assert.equal(hasUnseenGoldGoals(normalized), false);
 });
@@ -69,7 +69,7 @@ test("depósitos ficam disponíveis para animar até serem vistos sem apagar nov
 test("campos inválidos do ouro recebem valores seguros", () => {
   assert.deepEqual(createGoldStorage(null), { total: 0, seenTotal: 0, seenGoalIds: [] });
   assert.deepEqual(createGoldStorage({ total: "100", seenTotal: -1, equippedIds: "aurora" }), createGoldStorage());
-  assert.deepEqual(createGoldStorage({ total: 20, seenTotal: 200, equippedIds: ["nebula", "aurora", "aurora", "unknown"] }), {
-    total: 20, seenTotal: 20, seenGoalIds: ["aurora"],
+  assert.deepEqual(createGoldStorage({ total: 22, seenTotal: 200, equippedIds: ["nebula", "aurora", "aurora", "unknown"] }), {
+    total: 22, seenTotal: 22, seenGoalIds: ["aurora"],
   });
 });

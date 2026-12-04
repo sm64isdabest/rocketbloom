@@ -1,15 +1,7 @@
+import { getProjectImage } from "../../utils/preloadImages.js";
 import { MYSTERY_BOX } from "../config/gameConfig.js";
 
 const APP_BASE = import.meta.env?.BASE_URL ?? "/";
-let mysteryBoxImage;
-
-function getMysteryBoxImage() {
-  if (mysteryBoxImage || typeof Image === "undefined") return mysteryBoxImage ?? null;
-  mysteryBoxImage = new Image();
-  mysteryBoxImage.src = `${APP_BASE}assets/powerups/mystery-box.webp`;
-  return mysteryBoxImage;
-}
-
 export class MysteryBox {
   constructor({ x, y = -MYSTERY_BOX.size, speed = MYSTERY_BOX.fallSpeed }) {
     this.x = x;
@@ -20,7 +12,7 @@ export class MysteryBox {
     this.rotation = 0;
     this.pulse = 0;
     this.alive = true;
-    this.image = getMysteryBoxImage();
+    this.image = getProjectImage(APP_BASE + "assets/powerups/mystery-box.webp");
   }
 
   update(dt) {

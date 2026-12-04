@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { SCREEN } from "./screenStates.js";
-import { getOutcomeReturn } from "./outcomeFlow.js";
+import { PLANETS } from "../game/data/planets.js";
+import { canWatchCampaignEnding, getNextCampaignStage, getOutcomeReturn, shouldGuideEndless } from "./outcomeFlow.js";
 
 test("vitória retorna à seleção de fases e destaca a fase concluída", () => {
   assert.deepEqual(getOutcomeReturn("victory", { stageId: "earth-3", firstCompletion: true }), {
@@ -40,4 +41,30 @@ test("a primeira vitória no Nível 3 da Terra destaca o Cofre", () => {
 
 test("repetir uma fase já vencida não repete o indicador de desbloqueio", () => {
   assert.equal(getOutcomeReturn("victory", { stageId: "earth-1", firstCompletion: false }).completedStageId, null);
+});
+
+test("a próxima fase segue a ordem da campanha e termina em Netuno", () => {
+  assert.deepEqual(getNextCampaignStage("earth-1"), { planetId: "earth", stageId: "earth-2", label: "Próximo Nível" });
+  assert.deepEqual(getNextCampaignStage("earth-3"), { planetId: "mars", stageId: "mars-1", label: "Próximo Planeta" });
+  assert.equal(getNextCampaignStage("neptune-3"), null);
+  assert.equal(getNextCampaignStage(null), null);
+});
+
+test("guia do infinito só é elegível a partir do primeiro voo concluído em Marte", () => {
+  const progress = { completedStageIds: ["earth-1", "earth-2", "earth-3"], onboarding: {} };
+  assert.equal(shouldGuideEndless(progress), false);
+  progress.completedStageIds.push("mars-1");
+  assert.equal(shouldGuideEndless(progress), true);
+  progress.onboarding.earthEndlessSeen = true;
+  assert.equal(shouldGuideEndless(progress), false);
+});
+
+test("final exige todas as fases e o último estágio de cada planta", () => {
+  const progress = { completedStageIds: PLANETS.flatMap(({ stages }) => stages.map(({ id }) => id)),
+    plantGrowthStages: Object.fromEntries(PLANETS.slice(0, -1).map(({ plantId }) => [plantId, 2])) };
+  assert.equal(canWatchCampaignEnding(progress), false);
+  progress.plantGrowthStages[PLANETS.at(-1).plantId] = 2;
+  assert.equal(canWatchCampaignEnding(progress), true);
+  progress.completedStageIds.pop();
+  assert.equal(canWatchCampaignEnding(progress), false);
 });

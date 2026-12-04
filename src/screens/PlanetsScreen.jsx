@@ -40,8 +40,9 @@ const stageStatusLabel = (stage) => {
 };
 
 export function PlanetsScreen({ progress, completedStageId, preferredPlanetId, preferredStageId, onBack, onPlay, onPlayEndless,
-  onMarkPlanetSeen, onSettings, muted, onToggleMute, onCommandRoom, onSelectionChange, onPlanetChange, reducedMotion, selectionGuide, storageButtonRef, onStorage }) {
-  const validPreferredPlanetId = PLANETS.some(({ id }) => id === preferredPlanetId) ? preferredPlanetId : null;
+  onMarkPlanetSeen, onSettings, muted, onToggleMute, onCommandRoom, onSelectionChange, onPlanetChange, reducedMotion, selectionGuide, storageButtonRef, onStorage, onCampaignEnding }) {
+  const validPreferredPlanetId = selectionGuide === "endless" ? "mars"
+    : PLANETS.some(({ id }) => id === preferredPlanetId) ? preferredPlanetId : null;
   const initialPlanetId = validPreferredPlanetId ?? getPlanetIdForStage(completedStageId) ?? getInitialExpandedPlanetId(progress) ?? PLANETS[0]?.id ?? null;
   const initialStageId = PLANETS.find(({ id }) => id === initialPlanetId)?.stages.some(({ id }) => id === preferredStageId)
     ? preferredStageId
@@ -56,14 +57,17 @@ export function PlanetsScreen({ progress, completedStageId, preferredPlanetId, p
   const activeStageElementRef = useRef(null);
   const firstStageRef = useRef(null);
   const laboratoryButtonRef = useRef(null);
+  const previousPlanetRef = useRef(null);
+  const endlessButtonRef = useRef(null);
   const planet = PLANETS.find(({ id }) => id === selectedPlanetId) ?? PLANETS[0];
   const model = getPlanetSelectorModel(planet, progress);
   const laboratoryAttention = hasLaboratoryAttention(progress);
   const { previousPlanet, nextPlanet } = getAdjacentPlanets(planet.id);
   const numberFormat = new Intl.NumberFormat("pt-BR");
+  const showEndlessGuide = selectionGuide === "endless" && planet.id === "earth";
   const endlessRecord = `Recorde: ${numberFormat.format(model.endless.highScore)} pts`;
-  const endlessLabel = model.endless.unlocked
-    ? `${endlessRecord}. ${endlessSelected ? "Ative novamente para jogar." : "Ative para selecionar."}`
+  const endlessLabel = showEndlessGuide ? endlessRecord + ". Ative para jogar."
+    : model.endless.unlocked ? `${endlessRecord}. ${endlessSelected ? "Ative novamente para jogar." : "Ative para selecionar."}`
     : `${endlessRecord}. Conclua as três fases para desbloquear.`;
 
   useEffect(() => {
@@ -79,13 +83,10 @@ export function PlanetsScreen({ progress, completedStageId, preferredPlanetId, p
   const showFirstStageHint = selectionGuide === "first-flight" && planet.id === "earth" && !progress.onboarding?.earthTutorialSeen;
   const showLaboratoryGuide = selectionGuide === "laboratory" && planet.id === "earth" && getPendingLaboratoryStage(planet, progress) !== null;
   const showStorageGuide = selectionGuide === "storage" && planet.id === "earth";
-  const guideActive = showFirstStageHint || showLaboratoryGuide || showStorageGuide;
-  const completedIndex = model.stages.findIndex((stage) => stage.id === completedStageId);
-  const nextStage = completedIndex >= 0 ? model.stages[completedIndex + 1] : null;
-  const nextStageId = nextStage?.available && !nextStage.completed ? nextStage.id : null;
-  const nextPlanetUnlocked = !guideActive && completedIndex === model.stages.length - 1
-    && nextPlanet && PLANETS.indexOf(nextPlanet) > PLANETS.indexOf(planet)
-    && progress.unlockedPlanetIds.includes(nextPlanet.id) && !progress.completedStageIds.includes(nextPlanet.stages[0].id);
+  const showEndlessPlanetGuide = selectionGuide === "endless" && planet.id === "mars";
+  const guideActive = showFirstStageHint || showLaboratoryGuide || showStorageGuide || showEndlessPlanetGuide || showEndlessGuide;
+  const nextPlanetUnlocked = model.unlocked && model.stages.every(({ completed }) => completed)
+    && nextPlanet && progress.unlockedPlanetIds.includes(nextPlanet.id) && !progress.completedStageIds.includes(nextPlanet.stages[0].id);
   const baseClass = `phase-selection-canvas phase-selection-canvas--${planet.id}${revealingPlanetId === planet.id ? " is-revealing" : ""}`;
 
   const launchStage = (stage, targetElement) => {
@@ -112,7 +113,7 @@ export function PlanetsScreen({ progress, completedStageId, preferredPlanetId, p
   };
 
   const selectEndless = () => {
-    if (endlessSelected) {
+    if (showEndlessGuide || endlessSelected) {
       onPlayEndless(planet.id);
       return;
     }
@@ -203,13 +204,14 @@ export function PlanetsScreen({ progress, completedStageId, preferredPlanetId, p
             const [x, y] = STAGE_POSITIONS[planet.id]?.[stageIndex] ?? [0, 0];
             const current = activeStage?.id === stage.id;
             const guided = showFirstStageHint && stage.id === EARTH_TUTORIAL_STAGE_ID;
-            const next = !guideActive && stage.id === nextStageId;
+            const next = current;
             return (
               <li
                 key={stage.id}
                 ref={guided ? firstStageRef : undefined}
                 className={`phase-selection-stage${stage.status ? ` is-${stage.status}` : ""}${current ? " is-current" : ""}${selectedStageId === stage.id ? " is-selected" : ""}${completedStageId === stage.id ? " is-completing" : ""}${next ? " is-next" : ""}`}
                 style={{
+                  "--stage-order": stageIndex,
                   "--stage-x": `${(x / PANEL_WIDTH) * 100}%`,
                   "--stage-y": `${(y / PANEL_HEIGHT) * 100}%`,
                 }}
@@ -245,15 +247,15 @@ export function PlanetsScreen({ progress, completedStageId, preferredPlanetId, p
           })}
         </ol>
 
-        <div className="phase-selection-endless-slot" inert={guideActive}
+        <div className="phase-selection-endless-slot" inert={guideActive && !showEndlessGuide}
           style={{ "--endless-anchor": `${STAGE_POSITIONS[planet.id][1][1] / PANEL_HEIGHT * 100}%` }}>
           <button
             type="button"
             className="phase-selection-endless"
-            ref={endlessSelected ? activeStageElementRef : undefined}
+            ref={showEndlessGuide ? endlessButtonRef : endlessSelected ? activeStageElementRef : undefined}
             disabled={!model.endless.unlocked}
             aria-pressed={endlessSelected}
-            aria-describedby="endless-description"
+            aria-describedby={showEndlessGuide ? "phase-selection-guide-hint endless-description" : "endless-description"}
             onClick={selectEndless}
           >
             <img src={`${APP_BASE}assets/ui/${planet.endlessIcon}`} alt="" draggable="false" />
@@ -266,7 +268,9 @@ export function PlanetsScreen({ progress, completedStageId, preferredPlanetId, p
         <button
           type="button"
           className="phase-selection-arrow phase-selection-arrow--left"
-          inert={guideActive}
+          ref={previousPlanetRef}
+          inert={guideActive && !showEndlessPlanetGuide}
+          aria-describedby={showEndlessPlanetGuide ? "phase-selection-guide-hint" : undefined}
           disabled={!previousPlanet}
           onClick={() => previousPlanet && selectPlanet(previousPlanet.id)}
           aria-label={previousPlanet ? `Planeta anterior: ${previousPlanet.name}` : "Não há planeta anterior"}
@@ -285,6 +289,15 @@ export function PlanetsScreen({ progress, completedStageId, preferredPlanetId, p
           <img src={`${APP_BASE}assets/ui/level-frames/arrow-right.webp`} alt="" aria-hidden="true" draggable="false" />
           {nextPlanetUnlocked ? <span className="phase-selection-stage__next">{nextPlanet.name}</span> : null}
         </button>
+        {onCampaignEnding && (
+          <button type="button" className="btn btn--ghost phase-selection-ending" inert={guideActive} onClick={onCampaignEnding}>
+            Final da missão
+          </button>
+        )}
+        {showEndlessPlanetGuide && <PhaseSelectionGuide key="endless-planet" kind="previous-planet" targetRef={previousPlanetRef}
+          message="Toque na seta à esquerda para voltar à Terra!" />}
+        {showEndlessGuide && <PhaseSelectionGuide key="endless" kind="endless" targetRef={endlessButtonRef}
+          message="Experimente o Modo Infinito da Terra!" />}
         <p className="visually-hidden" aria-live="polite">{planet.name}. {model.unlocked ? model.progressLabel : "Planeta bloqueado."}</p>
         {showFirstStageHint ? (
           <PhaseSelectionGuide kind="stage" targetRef={firstStageRef} message={selectedStageId === EARTH_TUTORIAL_STAGE_ID

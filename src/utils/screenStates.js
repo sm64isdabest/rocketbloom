@@ -11,6 +11,7 @@ export const SCREEN = {
   PLAYING: "playing",
   PAUSED: "paused",
   VICTORY_LAUNCH: "victory-launch",
+  CAMPAIGN_ENDING: "campaign-ending",
   VICTORY: "victory",
   DEFEAT: "defeat",
   ERROR: "error",

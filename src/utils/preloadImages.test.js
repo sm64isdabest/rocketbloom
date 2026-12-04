@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { join, relative } from "node:path";
 import test from "node:test";
 import { PROJECT_IMAGES } from "../game/data/projectImages.js";
-import { hasLoadedAllImages, preloadImages } from "./preloadImages.js";
+import { getProjectImage, hasLoadedAllImages, preloadImages } from "./preloadImages.js";
 
 class MockImage {
   static instances = [];
@@ -67,4 +67,22 @@ test("manifesto contém todas as imagens de public/assets", async () => {
   const expected = files.map((file) => `/assets/${relative(assetsDirectory, file).replaceAll("\\", "/")}`).sort();
 
   assert.deepEqual([...PROJECT_IMAGES].sort(), expected);
+});
+
+test("o voo reutiliza a imagem decodificada no carregamento inicial", async () => {
+  const url = "/rocketbloom/assets/preload-check.webp";
+  class DecodedImage extends MockImage {
+    async decode() { this.decoded = true; }
+  }
+  const original = globalThis.Image;
+  globalThis.Image = DecodedImage;
+  try {
+    const result = await preloadImages([url], { retain: true });
+    assert.equal(hasLoadedAllImages(result), true);
+    const image = getProjectImage(url);
+    assert.equal(image, MockImage.instances.at(-1));
+    assert.equal(image.decoded, true);
+  } finally {
+    globalThis.Image = original;
+  }
 });

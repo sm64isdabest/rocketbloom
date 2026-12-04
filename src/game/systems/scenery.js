@@ -1,3 +1,5 @@
+import { getProjectImage } from "../../utils/preloadImages.js";
+
 const APP_BASE = import.meta.env?.BASE_URL ?? "/";
 // Keep the original height as the scale reference for tiles trimmed at the seam.
 const BACKGROUND_FILES = {
@@ -6,28 +8,16 @@ const BACKGROUND_FILES = {
   saturn: { file: "saturno_background_seamless.webp", sourceHeight: 941 },
   neptune: { file: "netuno_background_seamless.webp", sourceHeight: 941 },
 };
-const backgroundImages = new Map();
-let leafImage;
-
 export function getLeafImage() {
-  if (typeof Image === "undefined") return null;
-  if (!leafImage) {
-    leafImage = new Image();
-    leafImage.src = `${APP_BASE}assets/folha-verde-cartunesca-brilhante.webp`;
-  }
-  return leafImage;
+  return getProjectImage(APP_BASE + "assets/folha-verde-cartunesca-brilhante.webp");
 }
 
 export function getBackgroundImage(planetId) {
   const background = BACKGROUND_FILES[planetId];
-  if (!background || typeof Image === "undefined") return null;
-  if (!backgroundImages.has(planetId)) {
-    const image = new Image();
-    image.sourceHeight = background.sourceHeight;
-    image.src = `${APP_BASE}assets/backgrounds/${background.file}`;
-    backgroundImages.set(planetId, image);
-  }
-  return backgroundImages.get(planetId);
+  if (!background) return null;
+  const image = getProjectImage(APP_BASE + "assets/backgrounds/" + background.file);
+  if (image) image.sourceHeight = background.sourceHeight;
+  return image;
 }
 
 export function renderPlanetBackground(ctx, view, planet, { offsetX = 0, offsetY = 0, sideOutset = 0 } = {}) {

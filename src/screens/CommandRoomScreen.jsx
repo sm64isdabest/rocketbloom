@@ -4,12 +4,13 @@ import { getPlantForPlanet } from "../game/data/plants.js";
 import { getLaboratoryGrowthIndex, getPendingLaboratoryStage } from "../utils/laboratoryProgress.js";
 import { getLaboratoryPlantImage, getLaboratoryPlantScale, getNextPlanetIndex, shouldShowLaboratoryPlant } from "./laboratoryModel.js";
 import { getPauseAssetUrl, RETURN_ICON_FILE } from "./pauseModel.js";
+import { LaboratoryWallet } from "./LaboratoryWallet.jsx";
 import { PlantCareGame } from "./PlantCareGame.jsx";
 
 const APP_BASE = import.meta.env?.BASE_URL ?? "/";
 const asset = (path) => `${APP_BASE}${path}`;
 
-export function CommandRoomScreen({ progress, onBack, onSettings, initialPlanetId, onVisitPlanet, onCareComplete }) {
+export function CommandRoomScreen({ progress, onBack, onSettings, initialPlanetId, onVisitPlanet, onCareComplete, onRewardFinished, reducedMotion }) {
   const [planetIndex, setPlanetIndex] = useState(() => Math.max(0, PLANETS.findIndex(({ id }) => id === initialPlanetId)));
   const planet = PLANETS[planetIndex];
   const [activeStageId, setActiveStageId] = useState(() => getPendingLaboratoryStage(planet, progress)?.id ?? null);
@@ -24,15 +25,15 @@ export function CommandRoomScreen({ progress, onBack, onSettings, initialPlanetI
 
   const changePlanet = (direction) => {
     const nextIndex = getNextPlanetIndex(planetIndex, direction, PLANETS.length);
-    setActiveStageId(null);
+    const nextPlanet = PLANETS[nextIndex];
+    onVisitPlanet(nextPlanet.id);
     setPlanetIndex(nextIndex);
-    onVisitPlanet(PLANETS[nextIndex].id);
+    setActiveStageId(getPendingLaboratoryStage(nextPlanet, progress)?.id ?? null);
   };
 
-  const startCare = () => {
-    if (!pendingStage) return;
-    onVisitPlanet(planet.id);
-    setActiveStageId(pendingStage.id);
+  const advanceCare = (nextStageId) => {
+    setActiveStageId(nextStageId ?? null);
+    onRewardFinished(planet.id);
   };
 
   return (
@@ -44,6 +45,7 @@ export function CommandRoomScreen({ progress, onBack, onSettings, initialPlanetI
           <img className="laboratory-scene__back-icon" src={getPauseAssetUrl(RETURN_ICON_FILE, APP_BASE)} alt="" aria-hidden="true" />
         </button>
         <span className="laboratory-scene__title">Laboratório orbital</span>
+        <LaboratoryWallet total={progress.gold.total} />
         <button type="button" className="laboratory-scene__icon-button laboratory-scene__icon-button--settings" onClick={onSettings} aria-label="Abrir configurações">
           <img src={asset("assets/menu/settings.webp")} alt="" aria-hidden="true" />
         </button>
@@ -64,6 +66,10 @@ export function CommandRoomScreen({ progress, onBack, onSettings, initialPlanetI
           ) : null}
         </div>
 
+        {pendingStage && !gameId && (
+          <button type="button" className="laboratory-specimen__care" aria-label={"Cuidar de " + plant.name}
+            onClick={() => { onVisitPlanet(planet.id); setActiveStageId(pendingStage.id); }} />
+        )}
         <img className="laboratory-equipment__dome laboratory-equipment__dome--front" src={asset("assets/laboratory/laboratory-dome-front.webp")} alt="" aria-hidden="true" />
 
         <div className="laboratory-planet-display">
@@ -84,11 +90,6 @@ export function CommandRoomScreen({ progress, onBack, onSettings, initialPlanetI
         <span className="laboratory-plant-caption__eyebrow">{plantVisible ? `Estágio ${growthStage + 1} de ${plant.growthStages.length}` : "Primeira fase pendente"}</span>
         <h1>{plant.name}</h1>
         <p>Planeta {planet.name}</p>
-        {pendingStage ? (
-          <button className="btn laboratory-care-button" type="button" data-menu-start onClick={startCare}>
-            Cuidar da planta
-          </button>
-        ) : null}
       </footer>
       {gameId ? (
         <PlantCareGame
@@ -99,7 +100,10 @@ export function CommandRoomScreen({ progress, onBack, onSettings, initialPlanetI
           currentPlantImage={getLaboratoryPlantImage(planet.id, activityIndex - 1, APP_BASE)}
           nextPlantImage={getLaboratoryPlantImage(planet.id, activityIndex, APP_BASE)}
           targetStage={activityIndex + 1}
+          totalGold={progress.gold.total}
+          reducedMotion={reducedMotion}
           onComplete={() => onCareComplete(planet.id, activeStageId, gameId)}
+          onRewardFinished={advanceCare}
           onClose={() => setActiveStageId(null)}
         />
       ) : null}

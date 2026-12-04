@@ -7,7 +7,7 @@ import { getPlanetById, getStageById } from "./game/data/planets.js";
 import { usePersistentProgress } from "./hooks/usePersistentProgress.js";
 import { useInterfaceNavigation } from "./hooks/useInterfaceNavigation.js";
 import { applyRunOutcome } from "./utils/runProgress.js";
-import { completeLaboratoryCare, getLaboratoryVisitPlanet, prepareLaboratoryVisit } from "./utils/laboratoryProgress.js";
+import { completeLaboratoryCare, getLaboratoryVisitPlanet, getPendingLaboratoryStage, prepareLaboratoryVisit } from "./utils/laboratoryProgress.js";
 import { acknowledgeGold, creditGold, creditNextGoldGoal } from "./utils/goldStorage.js";
 import { BootScreen } from "./screens/BootScreen.jsx";
 import { ErrorScreen } from "./screens/ErrorScreen.jsx";
@@ -22,6 +22,7 @@ import { CommandRoomScreen } from "./screens/CommandRoomScreen.jsx";
 import { StorageScreen } from "./screens/StorageScreen.jsx";
 import { PlayScreen } from "./screens/PlayScreen.jsx";
 import { PauseOverlay } from "./screens/PauseOverlay.jsx";
+import { CampaignEndingScreen } from "./screens/CampaignEndingScreen.jsx";
 import { VictoryScreen } from "./screens/VictoryScreen.jsx";
 import { configureAudio, finishGameAudio, pauseMenuAudio, playGameSound, playInterfaceSound, startMenuAudio } from "./game/audio/audioManager.js";
 import { hasLoadedAllImages, preloadImages } from "./utils/preloadImages.js";
@@ -30,7 +31,7 @@ import { DebugMenu } from "./screens/DebugMenu.jsx";
 import { addDebugCoins, completeDebugStage, isDebugShortcut, unlockAllPlanets, uncompleteDebugStage } from "./utils/debugTools.js";
 import { FullscreenButton } from "./components/FullscreenButton.jsx";
 import { getEquippedRocketCosmetics, ROCKET_COSMETICS } from "./game/config/goldConfig.js";
-import { getOutcomeReturn } from "./utils/outcomeFlow.js";
+import { canWatchCampaignEnding, FINAL_CAMPAIGN_STAGE, getNextCampaignStage, getOutcomeReturn, shouldGuideEndless } from "./utils/outcomeFlow.js";
 import { initialNavigationContext, navigationContextReducer } from "./utils/navigationContext.js";
 
 const APP_BASE = import.meta.env.BASE_URL;
@@ -47,6 +48,9 @@ export default function App() {
   const [screen, setScreen] = useState(SCREEN.BOOT);
   const [menuPage, setMenuPage] = useState(SCREEN.MENU);
   const [selectionGuide, setSelectionGuide] = useState(null);
+  const [endingReturnScreen, setEndingReturnScreen] = useState(SCREEN.MENU);
+  const guideEndless = progress && screen === SCREEN.MENU && menuPage === SCREEN.PLANETS && shouldGuideEndless(progress);
+  const activeSelectionGuide = selectionGuide ?? (guideEndless ? "endless" : null);
   const selectorStorageButton = useRef(null);
   const [navigationContext, dispatchNavigationContext] = useReducer(navigationContextReducer, initialNavigationContext);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -75,6 +79,7 @@ export default function App() {
     const controller = new AbortController();
     preloadImages(STARTUP_IMAGES, {
       concurrency: 10,
+      retain: true,
       signal: controller.signal,
       onProgress: setAssetProgress,
     }).catch(() => {
@@ -103,7 +108,7 @@ export default function App() {
       setDebugOpen(true);
     };
     const onKeyDown = (event) => {
-      if (settingsOpen || selectionGuide || document.querySelector("dialog[open]") || screen === SCREEN.FLIGHT_INTRO || screen === SCREEN.VICTORY_LAUNCH
+      if (settingsOpen || activeSelectionGuide || screen === SCREEN.CAMPAIGN_ENDING || document.querySelector("dialog[open]") || screen === SCREEN.FLIGHT_INTRO || screen === SCREEN.VICTORY_LAUNCH
         || event.repeat || isEditableTarget(event.target)) return;
       const key = event.key.toLowerCase();
       if (key !== "q" && key !== "p") return;
@@ -131,7 +136,7 @@ export default function App() {
       window.removeEventListener("blur", onBlur);
       window.removeEventListener("keydown", onEscape);
     };
-  }, [debugOpen, progress, screen, selectionGuide, settingsOpen]);
+  }, [debugOpen, progress, screen, activeSelectionGuide, settingsOpen]);
 
   useEffect(() => {
     if (!progress || screen !== SCREEN.BOOT || (!skipBoot && !hasLoadedAllImages(assetProgress))) return;
@@ -175,7 +180,7 @@ export default function App() {
   ]);
 
   useEffect(() => {
-    if (!progress || [SCREEN.BOOT, SCREEN.FLIGHT_TUTORIAL, SCREEN.FLIGHT_INTRO, SCREEN.PLAYING, SCREEN.VICTORY_LAUNCH, SCREEN.VICTORY, SCREEN.ERROR].includes(screen)) {
+    if (!progress || [SCREEN.BOOT, SCREEN.FLIGHT_TUTORIAL, SCREEN.FLIGHT_INTRO, SCREEN.PLAYING, SCREEN.VICTORY_LAUNCH, SCREEN.VICTORY, SCREEN.CAMPAIGN_ENDING, SCREEN.ERROR].includes(screen)) {
       pauseMenuAudio();
       return undefined;
     }
@@ -203,8 +208,31 @@ export default function App() {
     return () => preference.removeEventListener?.("change", updateMotionPreference);
   }, []);
 
+  useEffect(() => {
+    if (screen !== SCREEN.VICTORY || outcomeSnapshot?.stageId !== FINAL_CAMPAIGN_STAGE
+      || !progress || progress.onboarding.campaignEndingSeen || !canWatchCampaignEnding(progress)) return;
+    setEndingReturnScreen(SCREEN.VICTORY);
+    setScreen(SCREEN.CAMPAIGN_ENDING);
+  }, [outcomeSnapshot?.stageId, progress, screen]);
+
+  const closeCampaignEnding = () => {
+    persist((current) => current.onboarding.campaignEndingSeen ? current
+      : { ...current, onboarding: { ...current.onboarding, campaignEndingSeen: true } });
+    setScreen(endingReturnScreen);
+  };
+
+  const openCampaignEndingFromBase = () => {
+    if (!canWatchCampaignEnding(progress)) return;
+    setEndingReturnScreen(SCREEN.MENU);
+    setScreen(SCREEN.CAMPAIGN_ENDING);
+  };
+
   const startStage = (planetId, stageId, mode = "campaign") => {
     if (mode === "endless" && !canPlayEndless(getPlanetById(planetId), progress)) return;
+    if (mode === "endless" && planetId === "earth" && shouldGuideEndless(progress)) {
+      persist((current) => current.onboarding.earthEndlessSeen ? current
+        : { ...current, onboarding: { ...current.onboarding, earthEndlessSeen: true } });
+    }
     dispatchNavigationContext({ type: "start-run", planetId, stageId });
     setCompletionStageId(null);
     setDebugOpen(false);
@@ -337,8 +365,24 @@ export default function App() {
   };
 
   const finishLaboratoryCare = (planetId, stageId, gameId) => {
-    persist((current) => completeLaboratoryCare(current, planetId, stageId, gameId));
+    let from;
+    const result = persist((current) => {
+      const next = completeLaboratoryCare(current, planetId, stageId, gameId);
+      if (next === current) return current;
+      from = current.gold.total;
+      return prepareLaboratoryVisit(next, planetId);
+    });
+    if (!result || result.stale) return null;
+    const nextStageId = getPendingLaboratoryStage(getPlanetById(planetId), result.progress)?.id ?? null;
+    if (from === undefined) return { nextStageId };
     playGameSound("discovery");
+    return { nextStageId, deposit: { from, to: result.progress.gold.total } };
+  };
+
+  const finishLaboratoryReward = (planetId) => {
+    if (progress.onboarding.campaignEndingSeen || !canWatchCampaignEnding(progress)) return;
+    setLaboratoryPlanetId(planetId);
+    openCampaignEndingFromBase();
   };
 
   const exitLaboratory = () => {
@@ -485,6 +529,7 @@ export default function App() {
     onSkip={() => setSkipBoot(true)} onRetry={() => window.location.reload()} />{debugMenu}</>;
 
   const planet = run ? getPlanetById(run.planetId) : null;
+  const nextCampaignStage = screen === SCREEN.VICTORY ? getNextCampaignStage(outcomeSnapshot?.stageId) : null;
   const defeated = screen === SCREEN.DEFEAT;
   const stage = run?.mode === "endless" ? planet?.endlessStage : getStageById(planet, run?.stageId);
   const showFlight = run && (screen === SCREEN.PLAYING || screen === SCREEN.PAUSED
@@ -502,7 +547,7 @@ export default function App() {
   return (
     <>
     <FullscreenButton
-      hidden={settingsOpen || debugOpen || Boolean(selectionGuide) || [SCREEN.FLIGHT_TUTORIAL, SCREEN.FLIGHT_INTRO, SCREEN.PLAYING, SCREEN.VICTORY_LAUNCH].includes(screen)
+      hidden={settingsOpen || debugOpen || Boolean(activeSelectionGuide) || [SCREEN.CAMPAIGN_ENDING, SCREEN.FLIGHT_TUTORIAL, SCREEN.FLIGHT_INTRO, SCREEN.PLAYING, SCREEN.VICTORY_LAUNCH].includes(screen)
       || (screen === SCREEN.MENU && menuPage === SCREEN.COMMAND)} />
     <div
       className={`app-shell ${reducedMotion ? "motion-reduced" : ""}`}
@@ -546,7 +591,8 @@ export default function App() {
           completedStageId={completionStageId}
           preferredPlanetId={navigationContext.selector.planetId}
           preferredStageId={navigationContext.selector.selectedStageId}
-          selectionGuide={selectionGuide}
+          selectionGuide={activeSelectionGuide}
+          onCampaignEnding={canWatchCampaignEnding(progress) ? openCampaignEndingFromBase : undefined}
           storageButtonRef={selectorStorageButton}
           onStorage={enterStorageFromSelector}
           onPlanetChange={() => setCompletionStageId(null)}
@@ -572,6 +618,8 @@ export default function App() {
           initialPlanetId={laboratoryPlanetId}
           onVisitPlanet={visitLaboratoryPlant}
           onCareComplete={finishLaboratoryCare}
+          onRewardFinished={finishLaboratoryReward}
+          reducedMotion={reducedMotion}
           onBack={exitLaboratory}
           onSettings={openSettings}
         />
@@ -597,7 +645,7 @@ export default function App() {
           launching={screen === SCREEN.VICTORY_LAUNCH}
           showHitboxes={progress.settings.showHitboxes}
           paused={screen !== SCREEN.PLAYING}
-          showHud={screen === SCREEN.PLAYING || screen === SCREEN.PAUSED}
+          showHud={screen !== SCREEN.FLIGHT_INTRO}
           onPause={onPause}
           onHudRef={hudRef}
           onOutcome={onOutcome}
@@ -617,6 +665,9 @@ export default function App() {
       {screen === SCREEN.FLIGHT_TUTORIAL ? (
         <EarthFlightTutorial controlMode={progress.settings.controlMode} onStart={startTutorialFlight} onBack={exitTutorial} />
       ) : null}
+      {screen === SCREEN.CAMPAIGN_ENDING ? (
+        <CampaignEndingScreen onFinish={closeCampaignEnding} />
+      ) : null}
       {screen === SCREEN.VICTORY || defeated ? (
         <VictoryScreen
           defeated={defeated}
@@ -626,6 +677,9 @@ export default function App() {
           bestScore={progress.endlessHighScores?.[planet?.id] ?? 0}
           onContinue={returnFromResult}
           onRetry={defeated ? retryStage : undefined}
+          nextLabel={nextCampaignStage?.label}
+          onNext={nextCampaignStage ? () => startStage(nextCampaignStage.planetId, nextCampaignStage.stageId) : undefined}
+          endingLocked={screen === SCREEN.VICTORY && outcomeSnapshot?.stageId === FINAL_CAMPAIGN_STAGE && !canWatchCampaignEnding(progress)}
         />
       ) : null}
       </div>

@@ -194,12 +194,6 @@
   text-shadow: 0 2px #06243b;
 }
 
-.plant-care__root[aria-pressed="true"] {
-  border-color: #f1fcff;
-  background: linear-gradient(#2181a4, #123f69);
-  box-shadow: 0 0 20px #51dfffaa, inset 0 0 0 3px #83dcff63;
-}
-
 .plant-care__root[data-done="true"] {
   border-color: #9aefb0;
   color: #c2ffd3;
@@ -343,15 +337,12 @@
   object-fit: contain;
   filter: drop-shadow(0 7px 6px #14102d9d);
   pointer-events: none;
-  transform: translate(-12%, -86%) rotate(-10deg);
-  transition: transform .18s ease-out, top .18s ease-out, left .18s ease-out;
+  transform: translate(-16%, -82%);
 }
-
-.plant-care__brush[data-used="true"] { transform: translate(-13%, -86%) rotate(-25deg); }
 
 .plant-care__controls {
   display: grid;
-  grid-template-columns: minmax(126px, 1fr) auto minmax(106px, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px 14px;
   margin-top: 13px;
@@ -390,66 +381,6 @@
   gap: clamp(7px, 2vw, 15px);
   min-width: 0;
 }
-
-.plant-care__action {
-  min-height: 42px;
-  padding: 8px 14px;
-  border: 1px solid var(--care-accent);
-  border-radius: 11px;
-  color: #111c33;
-  background: linear-gradient(180deg, #fff3, transparent), var(--care-accent);
-  box-shadow: inset 0 1px #ffffffa8, 0 3px 0 rgba(var(--care-accent-rgb), .38);
-  font-size: clamp(.78rem, 2.6vw, .94rem);
-  font-weight: 900;
-  line-height: 1.15;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.plant-care__controls > .plant-care__action { grid-column: 3; justify-self: end; }
-.plant-care__action:hover:not(:disabled, [aria-disabled="true"]) { filter: brightness(1.12); }
-
-.plant-care__action:disabled,
-.plant-care__action[aria-disabled="true"] {
-  border-color: #b5c7f05c;
-  color: #d1d9ee;
-  background: #2b3653;
-  box-shadow: none;
-  cursor: default;
-}
-
-.plant-care__action--water {
-  min-width: clamp(73px, 13vw, 99px);
-  touch-action: none;
-  user-select: none;
-}
-
-.plant-care__action--water[data-pouring="true"] {
-  transform: translateY(2px);
-  box-shadow: inset 0 2px 5px #12497155;
-}
-
-.plant-care__gauge {
-  display: grid;
-  gap: 4px;
-  color: #f0f9ff;
-  font-size: .73rem;
-  font-weight: 800;
-}
-
-.plant-care__gauge progress {
-  width: clamp(75px, 22vw, 141px);
-  height: 10px;
-  overflow: hidden;
-  border: 0;
-  border-radius: 9px;
-  appearance: none;
-  background: #223958;
-}
-
-.plant-care__gauge progress::-webkit-progress-bar { background: #223958; border-radius: 9px; }
-.plant-care__gauge progress::-webkit-progress-value { background: linear-gradient(90deg, #4c97ff, #81ecff); border-radius: 9px; }
-.plant-care__gauge progress::-moz-progress-bar { background: linear-gradient(90deg, #4c97ff, #81ecff); border-radius: 9px; }
 
 .plant-care__bee-tray {
   display: flex;
@@ -510,16 +441,11 @@
   to { opacity: 1; transform: translateX(-50%) scale(1); }
 }
 
-.plant-care__controls--success { display: flex; justify-content: center; }
-
 @media (max-width: 560px) {
   .plant-care { width: calc(100% - 18px); max-height: calc(100dvh - 18px); border-radius: 19px; }
   .plant-care__scene { --care-scene-height: clamp(208px, 39dvh, 300px); }
-  .plant-care__controls { grid-template-columns: minmax(0, 1fr) auto; }
-  .plant-care__controls > .plant-care__action { grid-column: 2; }
-  .plant-care__controls[data-has-tools="true"] .plant-care__tools { grid-row: 1; grid-column: 1 / -1; }
-  .plant-care__controls[data-has-tools="true"] .plant-care__status,
-  .plant-care__controls[data-has-tools="true"] > .plant-care__action { grid-row: 2; }
+  .plant-care__controls { grid-template-columns: minmax(0, 1fr); }
+  .plant-care__controls[data-has-tools="true"] .plant-care__tools { grid-row: 1; }
 }
 
 @media (max-height: 500px) {
@@ -539,33 +465,12 @@
 .motion-reduced .plant-care *::before,
 .motion-reduced .plant-care *::after { animation: none !important; transition: none !important; }
 
-.plant-care__hint {
-  color: var(--care-accent);
-  font-size: clamp(.77rem, 2.3vw, .96rem);
-  line-height: 1.35;
-}
 .plant-care [data-attention="true"] {
   outline: 2px solid var(--care-accent);
   outline-offset: 2px;
   animation: plant-care-attention 1.25s ease-in-out infinite alternate;
 }
 .plant-care [data-attention="true"]:focus-visible { outline: 3px solid #fff; }
-.plant-care__passes {
-  position: absolute;
-  right: -4px;
-  bottom: -4px;
-  display: grid;
-  min-width: 1.3em;
-  min-height: 1.3em;
-  place-items: center;
-  border: 1px solid var(--care-accent);
-  border-radius: 50%;
-  color: #fff;
-  background: var(--care-panel);
-  font-weight: 800;
-  font-size: .78rem;
-  pointer-events: none;
-}
 @keyframes plant-care-attention {
   from { outline-color: rgba(var(--care-accent-rgb), .42); }
   to { outline-color: var(--care-accent); box-shadow: 0 0 13px rgba(var(--care-accent-rgb), .66); }
@@ -574,3 +479,26 @@
   .plant-care [data-attention="true"] { animation: none; }
 }
 .motion-reduced .plant-care [data-attention="true"] { animation: none; }
+
+.plant-care__resources { display: flex; align-items: center; gap: 6px; }
+.plant-care__close { width: 36px; height: 36px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.plant-care__close img { width: 100%; height: 100%; object-fit: contain; }
+.plant-care__reward {
+  position: fixed; z-index: 10; inset: 0; width: 100vw; height: 100dvh; pointer-events: none;
+}
+.plant-care__root, .plant-care__root:hover {
+  border: 1px solid #a7e9ff; border-radius: 50% 50% 46% 46%;
+  background: linear-gradient(to top, #097abf var(--root-fill), #122a51b8 var(--root-fill));
+  box-shadow: 0 0 14px #63bfff75, inset 0 0 12px #78d2ff45;
+  touch-action: none;
+}
+.plant-care__root:active { cursor: grabbing; }
+.plant-care__patch:not([data-done="true"]), .plant-care__patch:not([data-done="true"]):hover {
+  border-color: transparent; background: transparent; box-shadow: none;
+}
+.plant-care__bee { touch-action: none; }
+.plant-care__bee[data-dragging="true"] img { opacity: .25; }
+.plant-care__bee-drag {
+  position: fixed; z-index: 10; width: 56px; height: 56px; object-fit: contain;
+  transform: translate(-50%, -65%); pointer-events: none;
+}

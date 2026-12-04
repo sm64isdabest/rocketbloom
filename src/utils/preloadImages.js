@@ -1,10 +1,25 @@
+const retainedImages = new Map();
+
+export function getProjectImage(url) {
+  if (typeof Image === "undefined") return null;
+  if (!retainedImages.has(url)) {
+    const image = new Image();
+    retainedImages.set(url, image);
+    image.addEventListener?.("error", () => {
+      if (retainedImages.get(url) === image) retainedImages.delete(url);
+    }, { once: true });
+    image.src = url;
+  }
+  return retainedImages.get(url);
+}
+
 export function hasLoadedAllImages(result) {
   return result.completed === result.total
     && result.loaded === result.total
     && result.failed === 0;
 }
 
-export function preloadImages(urls, { ImageConstructor = globalThis.Image, onProgress = () => {}, concurrency = Infinity, signal } = {}) {
+export function preloadImages(urls, { ImageConstructor = globalThis.Image, onProgress = () => {}, concurrency = Infinity, signal, retain = false } = {}) {
   const uniqueUrls = [...new Set(urls)];
   const result = { total: uniqueUrls.length, loaded: 0, failed: 0, completed: 0 };
 
@@ -33,14 +48,23 @@ export function preloadImages(urls, { ImageConstructor = globalThis.Image, onPro
       while (!signal?.aborted && pending < parallel && next < uniqueUrls.length) {
         const url = uniqueUrls[next++];
         pending += 1;
+        if (retain && retainedImages.get(url)?.naturalWidth > 0) {
+          queueMicrotask(() => finish(true));
+          continue;
+        }
         const image = new ImageConstructor();
         let settled = false;
         const settle = (loaded) => {
           if (settled) return;
           settled = true;
+          if (loaded && retain && !signal?.aborted) retainedImages.set(url, image);
           finish(loaded);
         };
-        image.onload = () => settle(true);
+        image.onload = () => {
+          if (retain && typeof image.decode === "function") {
+            image.decode().then(() => settle(true), () => settle(false));
+          } else settle(true);
+        };
         image.onerror = () => settle(false);
         image.src = url;
       }

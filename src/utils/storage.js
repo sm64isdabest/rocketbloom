@@ -25,7 +25,7 @@ export function createDefaultProgress() {
     laboratoryActivities: {},
     sustainabilityPoints: 0,
     processedRunIds: [],
-    onboarding: { missionSeen: false, earthTutorialSeen: false },
+    onboarding: { missionSeen: false, earthTutorialSeen: false, earthEndlessSeen: false, campaignEndingSeen: false },
     settings: {
       music: true,
       soundEffects: true,
@@ -122,6 +122,8 @@ export function loadProgress(providedStorage) {
         gold: createGoldStorage(parsed.gold),
         processedRunIds,
         onboarding: {
+          earthEndlessSeen: parsed.onboarding?.earthEndlessSeen === true,
+          campaignEndingSeen: parsed.onboarding?.campaignEndingSeen === true,
           missionSeen: typeof parsed.onboarding?.missionSeen === "boolean" ? parsed.onboarding.missionSeen : hasFlown,
           earthTutorialSeen: typeof parsed.onboarding?.earthTutorialSeen === "boolean" ? parsed.onboarding.earthTutorialSeen : hasFlown,
         },

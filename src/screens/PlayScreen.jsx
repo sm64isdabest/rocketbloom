@@ -11,7 +11,7 @@ export function PlayScreen({ planetId, stageId, mode, cosmetics, controlMode, re
   const session = useGameSession(planetId, stageId, mode);
   const [snapshot, setSnapshot] = useState(null);
   const backdropRef = useRef(null);
-  const lowSpeedAlert = showHud && !paused && snapshot?.lowSpeedAlert;
+  const lowSpeedAlert = showHud && (!paused || launching) && snapshot?.lowSpeedAlert;
 
   const handleHud = useCallback(
     (next) => {
@@ -52,17 +52,21 @@ export function PlayScreen({ planetId, stageId, mode, cosmetics, controlMode, re
           onEngineRef={onEngineRef}
         />
       </div>
-      {lowSpeedAlert ? (
-        <>
-          <div className="flight-low-speed-vignette" aria-hidden="true" />
-          <div className="flight-low-speed" role="status">
-            <img src={getHudAssetUrl("warning-alert.webp", APP_BASE)} alt="" />
-            <strong>Velocidade baixa</strong>
-          </div>
-        </>
-      ) : null}
-      {showHud ? <Hud snapshot={snapshot} endless={mode === "endless"} endlessIcon={session.planet.endlessIcon}
-        numberedAnswers={flightAccessibility.numberedAnswers} muted={muted} onToggleMute={onToggleMute} onPause={onPause} /> : null}
+      {showHud && (
+        <div className="flight-interface" data-fading={launching || undefined} inert={launching}>
+          {lowSpeedAlert && (
+            <>
+              <div className="flight-low-speed-vignette" aria-hidden="true" />
+              <div className="flight-low-speed" role="status">
+                <img src={getHudAssetUrl("warning-alert.webp", APP_BASE)} alt="" />
+                <strong>Velocidade baixa</strong>
+              </div>
+            </>
+          )}
+          <Hud snapshot={snapshot} endless={mode === "endless"} endlessIcon={session.planet.endlessIcon}
+            numberedAnswers={flightAccessibility.numberedAnswers} muted={muted} onToggleMute={onToggleMute} onPause={onPause} />
+        </div>
+      )}
       {introducing ? (
         <div className="flight-intro" role="status">
           <img className="flight-intro__planet" src={`${APP_BASE}assets/ui/planets/${planetId}-icon.webp`} alt="" />

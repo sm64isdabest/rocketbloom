@@ -1,5 +1,8 @@
 import { getPlanetById, PLANETS } from "../game/data/planets.js";
 
+import { createGoldStorage, creditGold } from "./goldStorage.js";
+
+export const LABORATORY_CARE_GOLD = 5;
 export const LABORATORY_GAME_IDS = ["water", "bees", "clean"];
 
 export function getLaboratoryGrowthIndex(planet, progress) {
@@ -60,6 +63,7 @@ export function completeLaboratoryCare(progress, planetId, stageId, gameId) {
   }
   return {
     ...progress,
+    gold: creditGold(progress.gold ?? createGoldStorage(), LABORATORY_CARE_GOLD),
     plantGrowthStages: { ...progress.plantGrowthStages, [planet.plantId]: getLaboratoryGrowthIndex(planet, progress) + 1 },
   };
 }

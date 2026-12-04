@@ -1,3 +1,4 @@
+import { getProjectImage } from "../../utils/preloadImages.js";
 import { ROCKET } from "../config/gameConfig.js";
 import { getRocketCosmeticUrl, HONEY_TRAIL_FRAMES } from "../config/goldConfig.js";
 
@@ -20,20 +21,9 @@ export function getFlameImageUrl(frameIndex, basePath = import.meta.env?.BASE_UR
   return `${normalizedBase}assets/flames/${filename}`;
 }
 
-function createImage(src) {
-  if (typeof Image === "undefined") return null;
-  const image = new Image();
-  image.src = src;
-  return image;
-}
-
 function createFlameImages() {
   if (typeof Image === "undefined") return [];
-  return Array.from({ length: FLAME_FRAME_COUNT }, (_, index) => {
-    const image = new Image();
-    image.src = getFlameImageUrl(index);
-    return image;
-  });
+  return Array.from({ length: FLAME_FRAME_COUNT }, (_, index) => getProjectImage(getFlameImageUrl(index)));
 }
 
 function renderBeeOrbit(ctx, image, time, width, height, foreground) {
@@ -63,11 +53,11 @@ export class Rocket {
     this.rotation = 0;
     this.damageFeedbackDurationMs = 0;
     this.damageFeedbackRemainingMs = 0;
-    this.image = image ?? createImage(getRocketImageUrl());
+    this.image = image ?? getProjectImage(getRocketImageUrl());
     this.flameImages = flameImages ?? createFlameImages();
-    this.cosmeticImages = Object.fromEntries(cosmetics.map((id) => [id, createImage(getRocketCosmeticUrl(id))]));
+    this.cosmeticImages = Object.fromEntries(cosmetics.map((id) => [id, getProjectImage(getRocketCosmeticUrl(id))]));
     this.honeyTrailImages = cosmetics.includes("trail")
-      ? [this.cosmeticImages.trail, ...HONEY_TRAIL_FRAMES.slice(1).map((id) => createImage(getRocketCosmeticUrl(id)))]
+      ? [this.cosmeticImages.trail, ...HONEY_TRAIL_FRAMES.slice(1).map((id) => getProjectImage(getRocketCosmeticUrl(id)))]
       : [];
   }
 

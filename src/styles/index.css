@@ -215,7 +215,6 @@ h2 { margin-bottom: .35em; font-size: clamp(1.5rem, 3vw, 2.15rem); }
 .laboratory-plant-caption__eyebrow { display: block; margin-bottom: 2px; color: #9de8ff; font-size: .55rem; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
 .laboratory-plant-caption h1 { margin: 0; color: white; font-size: clamp(1rem, 4.4vw, 1.45rem); line-height: 1.1; letter-spacing: -.015em; }
 .laboratory-plant-caption p { margin: 3px 0 0; color: #d3efff; font-size: clamp(.67rem, 2.6vw, .84rem); font-weight: 700; }
-.laboratory-care-button { min-height: 36px; margin-top: 8px; padding: 6px 16px; font-size: .75rem; }
 .motion-reduced .laboratory-specimen__plant { animation: none; }
 @media (max-width: 520px) { .laboratory-scene { min-height: 460px; }.laboratory-scene__background { object-position: 50% center; }.laboratory-equipment { bottom: 22%; width: min(72vw, 44svh, 420px); height: min(55svh, 500px); }.laboratory-equipment__base { height: 46%; }.laboratory-equipment__dome { height: min(36svh, 74%); }.laboratory-specimen { bottom: 40%; }.laboratory-specimen__plant { max-height: 34svh; }.laboratory-plant-caption { padding: 8px 15px 9px; } }
 @media (max-height: 570px) { .laboratory-scene { min-height: 0; }.laboratory-equipment { bottom: 18%; width: min(38vw, 74svh, 420px); height: min(75svh, 520px); }.laboratory-equipment__base { height: 55%; }.laboratory-equipment__dome { bottom: 38%; height: min(50svh, 68%); }.laboratory-specimen { bottom: 49%; }.laboratory-scene--saturn .laboratory-specimen { bottom: calc(49% - clamp(8px, 2.5svh, 16px)); width: 78%; }.laboratory-specimen__plant { max-height: 52svh; }.laboratory-scene--saturn .laboratory-specimen__plant { max-height: 46svh; }.laboratory-equipment .laboratory-planet-display { bottom: 24%; }.laboratory-planet-navigation__arrow { top: 49%; }.laboratory-plant-caption { bottom: 5px; padding: 5px 14px; }.laboratory-plant-caption__eyebrow { display: none; } }
@@ -1578,8 +1577,24 @@ button:focus-visible, [role="switch"]:focus-visible, canvas:focus-visible { outl
   .phase-selection-arrow { width: 8%; }
 }
 @media (orientation: portrait) {
+  .phase-selection-canvas { --phase-stage-size: min(26vw, 12.5dvh, 120px); }
   .phase-selection-background { object-fit: cover; object-position: center; }
-  .phase-selection-arrow { width: 10%; }
+  .phase-selection-route { display: none; }
+  .phase-selection-stages::before {
+    position: absolute;
+    inset: 31% auto 22% 50%;
+    border-left: 3px dashed var(--selector-accent);
+    opacity: .6;
+    content: "";
+  }
+  .phase-selection-stage { top: calc(61% - var(--stage-order) * 15%); left: 50%; }
+  .phase-selection-stage .phase-selection-stage__next {
+    top: 50%; right: auto; bottom: auto; left: calc(100% + 8px); transform: translateY(-50%);
+  }
+  .phase-selection-arrow { width: clamp(42px, 11vw, 60px); }
+  .phase-selection-endless-slot { top: 73%; }
+  .phase-selection-endless img { width: min(21vw, 11dvh, 96px); }
+  .phase-selection-stage__progress { font-size: clamp(.63rem, 2.8vw, .85rem); }
 }
 @media (prefers-reduced-motion: reduce) {
   .phase-selection-stage.is-selected::after { animation: none; }
@@ -1819,3 +1834,60 @@ button:focus-visible, [role="switch"]:focus-visible, canvas:focus-visible { outl
 }
 .play[data-high-contrast] .hud__control:focus-visible { outline-color: #fff; }
 .play[data-high-contrast] .hud__progress-fill { background: #8bf1ff; }
+
+.flight-interface { position: absolute; inset: 0; pointer-events: none; transition: opacity .7s ease-out; }
+.flight-interface[data-fading] { opacity: 0; }
+
+.phase-selection-ending { position: absolute; z-index: 5; bottom: max(10px, env(safe-area-inset-bottom)); left: 10px; }
+.victory-screen__ending-hint { color: #dcecff; font-size: .95rem; }
+
+.campaign-ending { position: relative; min-height: 100dvh; background: #030a20; }
+.campaign-ending__scene {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  min-height: 100dvh;
+  grid-template-rows: minmax(0, 1fr) auto;
+  place-items: center;
+  gap: 12px;
+  padding: clamp(14px, 4vw, 40px);
+  overflow: hidden;
+  animation: campaign-ending-reveal .65s ease-out both;
+}
+.campaign-ending__background {
+  position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover;
+}
+.campaign-ending__scene::before {
+  position: absolute; z-index: -1; inset: 0;
+  background: linear-gradient(180deg, #02092322 25%, #020923ed 100%); content: "";
+}
+.campaign-ending__hero { width: min(56vw, 55dvh, 420px); max-height: 53dvh; object-fit: contain; }
+.campaign-ending__scene--0 .campaign-ending__hero { animation: campaign-ending-rocket 3.6s ease-out both; }
+.campaign-ending__plants { display: flex; align-items: end; justify-content: center; width: min(100%, 920px); }
+.campaign-ending__plants img {
+  width: 25%; height: min(46dvh, 280px); object-fit: contain; object-position: bottom;
+  filter: drop-shadow(0 10px 15px #000a);
+}
+.campaign-ending__caption {
+  width: min(100%, 690px); padding: 18px clamp(12px, 3vw, 30px);
+  border: 1px solid #90dcff85; border-radius: 18px; background: #061634e8; text-align: center;
+}
+.campaign-ending__caption h1 { margin: 0 0 6px; font-size: clamp(1.45rem, 5vw, 3rem); outline: none; }
+.campaign-ending__caption p { margin: 0; color: #e2f5ff; }
+.campaign-ending__caption .mission-intro__actions { justify-content: center; margin-top: 14px; }
+@keyframes campaign-ending-reveal { from { opacity: 0; } to { opacity: 1; } }
+@keyframes campaign-ending-rocket { from { transform: translate(-10%, 23%) rotate(18deg) scale(.72); } to { transform: translate(0, 0) rotate(18deg); } }
+.motion-reduced .campaign-ending__scene, .motion-reduced .campaign-ending__hero { animation: none; }
+
+.laboratory-wallet {
+  display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; padding: 4px 9px;
+  border: 1px solid #ffdb77a8; border-radius: 999px; color: #fff3bd; background: #101d39ed;
+  font-size: clamp(.8rem, 2.7vw, 1rem); font-weight: 800;
+}
+.laboratory-wallet img { width: 22px; height: 22px; object-fit: contain; }
+.laboratory-specimen__care {
+  position: absolute; z-index: 4; inset: 7% 16% 30%; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; cursor: pointer; pointer-events: auto;
+}
+.laboratory-specimen__care:hover { box-shadow: inset 0 0 22px #91eaff64; }
+.laboratory-scene__topbar > .laboratory-wallet { margin-left: auto; }

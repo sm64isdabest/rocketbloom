@@ -67,6 +67,7 @@ export const PROJECT_IMAGES = [
   ...ROCKET_COSMETICS.map(({ id }) => getRocketCosmeticUrl(id, "/")),
   ...HONEY_TRAIL_FRAMES.slice(1).map((id) => getRocketCosmeticUrl(id, "/")),
   "/assets/powerups/bubble-shield.webp",
+  "/assets/powerups/ice-cube.webp",
   "/assets/powerups/mystery-box.webp",
   ...["turbo", "bubble", "magnet", "doubler", "freeze"].map((power) => `/assets/powerups/${power}.webp`),
   "/assets/ui/coin.webp",

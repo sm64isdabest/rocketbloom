@@ -1,3 +1,4 @@
+import { getProjectImage } from "../../utils/preloadImages.js";
 import { pickObstacle } from "../data/obstacles.js";
 import { COLLECTIBLES } from "../data/items.js";
 import { getQuestionsForStage, pickQuestion } from "../data/questions.js";
@@ -29,6 +30,8 @@ const VICTORY_ASCENT_END_MS = VICTORY_LAUNCH.chargeMs + VICTORY_LAUNCH.ascentMs;
 const VICTORY_LAUNCH_DURATION_MS = VICTORY_ASCENT_END_MS + VICTORY_LAUNCH.tailMs;
 const LOW_SPEED_ALERT_ENTER_KMH = 60;
 const LOW_SPEED_ALERT_EXIT_KMH = 70;
+const APP_BASE = import.meta.env?.BASE_URL ?? "/";
+const SCORE_POPUP_SECONDS = 0.85;
 const POWER_ART_SCALE = { turbo: 0.84, bubble: 0.86, magnet: 0.88, doubler: 0.82, freeze: 0.87 };
 
 function makeRunId() {
@@ -86,6 +89,7 @@ export class GameEngine {
     this.turboSpeedFactor = 1;
     this.pendingPowerUp = null;
     this.particles = [];
+    this.scorePopups = [];
     this.entitySequence = 0;
     this.speed = this.endless ? ENDLESS.speed : SPEED.start;
     this.lives = this.endless ? ENDLESS.lives : null;
@@ -142,30 +146,16 @@ export class GameEngine {
   }
 
   createExplosionImage() {
-    if (typeof Image === "undefined") return null;
-    const image = new Image();
-    const basePath = import.meta.env?.BASE_URL ?? "/";
-    image.src = `${basePath.endsWith("/") ? basePath : `${basePath}/`}assets/explosion.webp`;
-    return image;
+    return getProjectImage(APP_BASE + "assets/explosion.webp");
   }
 
   createBubbleImage() {
-    if (typeof Image === "undefined") return null;
-    const image = new Image();
-    const basePath = import.meta.env?.BASE_URL ?? "/";
-    image.src = `${basePath.endsWith("/") ? basePath : `${basePath}/`}assets/powerups/bubble-shield.webp`;
-    return image;
+    return getProjectImage(APP_BASE + "assets/powerups/bubble-shield.webp");
   }
 
   createPowerUpImages() {
-    if (typeof Image === "undefined") return {};
-    const basePath = import.meta.env?.BASE_URL ?? "/";
-    const base = basePath.endsWith("/") ? basePath : `${basePath}/`;
-    return Object.fromEntries(Object.keys(POWER_UPS).map((power) => {
-      const image = new Image();
-      image.src = `${base}assets/powerups/${power}.webp`;
-      return [power, image];
-    }));
+    return Object.fromEntries(Object.keys(POWER_UPS).map((power) =>
+      [power, getProjectImage(APP_BASE + "assets/powerups/" + power + ".webp")]));
   }
 
   resize() {
@@ -347,7 +337,11 @@ export class GameEngine {
       return;
     }
     const frameMs = frameSeconds * 1000;
+    this.updateScorePopups(frameSeconds);
+    const previousSecond = Math.floor(this.elapsedMs / 1000);
     this.elapsedMs += frameMs;
+    const elapsedSeconds = Math.floor(this.elapsedMs / 1000) - previousSecond;
+    if (this.endless && elapsedSeconds > 0) this.addScorePopup(elapsedSeconds * ENDLESS.pointsPerSecond, "#c2ebff", 42);
     this.invulnerabilityRemainingMs = Math.max(0, this.invulnerabilityRemainingMs - frameMs);
     this.collisionImpact = tickCollisionImpact(this.collisionImpact, frameMs, true);
     this.collisionAlertRemainingMs = Math.max(0, this.collisionAlertRemainingMs - frameMs);
@@ -377,6 +371,7 @@ export class GameEngine {
     this.progressMs += frameMs * progressMultiplier * this.turboSpeedFactor;
     this.advanceScenery(frameSeconds, progressMultiplier * this.turboSpeedFactor, this.getFlightSpeed());
 
+    if (this.tryFinishVictory()) return;
     this.updateQuestions(frameSeconds, frameMs);
     if (this.ended) return;
     if (this.pendingOutcome) {
@@ -396,11 +391,7 @@ export class GameEngine {
       this.presentPendingOutcome();
       return;
     }
-    if (Number.isFinite(this.stageDurationMs) && this.progressMs >= this.stageDurationMs && !this.isQuestionResolving()) {
-      this.progressMs = this.stageDurationMs;
-      this.finish("victory");
-      return;
-    }
+    if (this.tryFinishVictory()) return;
 
     const alertChanged = this.updateLowSpeedAlert();
     this.render();
@@ -409,6 +400,14 @@ export class GameEngine {
       this.hudAcc = 0;
       this.emitHud(alertChanged);
     }
+  }
+
+  tryFinishVictory() {
+    if (!Number.isFinite(this.stageDurationMs) || this.progressMs < this.stageDurationMs || this.isQuestionResolving()) return false;
+    if (!this.godmode && this.speed <= SPEED.defeatAtOrBelow) return false;
+    this.progressMs = this.stageDurationMs;
+    this.finish("victory");
+    return true;
   }
 
   updateQuestions(dt, frameMs) {
@@ -542,7 +541,8 @@ export class GameEngine {
       this.correctAnswers += 1;
       this.score += SCORE.correctAnswer;
       this.answerAnimationElapsedMs = 0;
-      if (!this.endless) this.speed = clamp(this.speed + SPEED.correctAnswerBonus, SPEED.min, SPEED.max);
+      if (this.endless) this.addScorePopup(ENDLESS.correctAnswerPoints, "#aaf5a0");
+      else this.speed = clamp(this.speed + SPEED.correctAnswerBonus, SPEED.min, SPEED.max);
       playGameSound("correct");
     } else {
       this.incorrectAnswers += 1;
@@ -597,8 +597,18 @@ export class GameEngine {
         * (this.session.stage.speedMultiplier ?? this.session.difficulty.speedMultiplier ?? 1)
         * (this.session.stage.obstacleSpeedMultiplier ?? 1)
         * (1 + stageProgress * SPAWN.obstacleDifficultySpeedFactor);
-      if (this.powerUps.freezeMs <= 0) obstacle.update(dt);
-      if (obstacle.isDamaging && aabbOverlaps(this.rocket, obstacle.collisionBox)) {
+      if (obstacle.shatterRemaining > 0) {
+        this.updateObstacleShatter(obstacle, dt);
+        continue;
+      }
+      const frozen = this.powerUps.freezeMs > 0;
+      if (!frozen) obstacle.update(dt);
+      if (obstacle.isDamaging && aabbOverlaps(this.rocket, frozen ? obstacle.iceBounds : obstacle.collisionBox)) {
+        if (frozen) {
+          obstacle.shatterRemaining = this.reducedMotion ? dt : 0.18;
+          playGameSound("freezeShatter");
+          continue;
+        }
         obstacle.alive = false;
         if (this.invulnerabilityRemainingMs > 0) continue;
         const protectedByPower = this.protectFromPenalty();
@@ -630,6 +640,7 @@ export class GameEngine {
         collectible.alive = false;
         const amount = REWARDS.coinValue * (this.powerUps.doublerMs > 0 ? 2 : 1);
         this.coins = collectCoins(this.coins, amount);
+        if (this.endless) this.addScorePopup(amount * ENDLESS.coinPoints, "#ffe66d", -42);
         playGameSound("coin");
         this.spawnParticles(collectible.x + collectible.width / 2, collectible.y + collectible.height / 2,
           "#ffe66d", 12);
@@ -659,6 +670,47 @@ export class GameEngine {
     this.collectibles = cullOffscreen(this.collectibles, this.view.height);
     this.obstacles = this.obstacles.filter((obstacle) => obstacle.alive);
     this.updateParticles(dt);
+  }
+
+  updateObstacleShatter(obstacle, dt) {
+    obstacle.shatterRemaining -= dt;
+    if (obstacle.shatterRemaining > 0) return;
+    obstacle.alive = false;
+    this.spawnParticles(obstacle.x + obstacle.width / 2, obstacle.y + obstacle.height / 2, "#b4efff", 18, this.visualRng);
+  }
+
+  addScorePopup(points, color, offsetX = 0) {
+    if (this.reducedMotion) return;
+    this.scorePopups.push({
+      points, color, age: 0,
+      x: clamp(this.rocket.x + this.rocket.width / 2 + offsetX, 34, this.view.width - 34),
+      y: this.rocket.y - 12,
+    });
+  }
+
+  updateScorePopups(dt) {
+    for (const popup of this.scorePopups) popup.age += dt;
+    this.scorePopups = this.scorePopups.filter(({ age }) => age < SCORE_POPUP_SECONDS);
+  }
+
+  renderScorePopups() {
+    if (this.reducedMotion || this.scorePopups.length === 0) return;
+    const { ctx } = this;
+    ctx.save();
+    ctx.font = "900 20px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#08152a";
+    for (const { points, color, x, y, age } of this.scorePopups) {
+      const position = age / SCORE_POPUP_SECONDS;
+      const labelY = y - position * 52;
+      const label = "+" + points;
+      ctx.globalAlpha = Math.min(1, (1 - position) * 2.5);
+      ctx.fillStyle = color;
+      ctx.strokeText(label, x, labelY);
+      ctx.fillText(label, x, labelY);
+    }
+    ctx.restore();
   }
 
   getEntitySpeed(baseSpeed) {
@@ -809,6 +861,7 @@ export class GameEngine {
     const launching = outcome === "victory" && !this.reducedMotion && Boolean(this.onVictoryLaunchComplete);
     if (launching) {
       this.victoryLaunchMs = 0;
+      this.victoryObstaclesFrozen = this.powerUps.freezeMs > 0;
       this.victoryLaunchSpeed = Math.max(SPEED.start, this.getFlightSpeed());
       this.rocket.clearDamageFeedback();
       playVictoryLaunchSound(VICTORY_LAUNCH);
@@ -816,9 +869,11 @@ export class GameEngine {
       if (outcome !== "victory") finishGameAudio(outcome);
       this.loop.stop();
     }
-    this.answers = [];
-    this.particles = [];
-    this.mysteryBox = null;
+    if (!launching) {
+      this.answers = [];
+      this.particles = [];
+      this.mysteryBox = null;
+    }
     this.pendingPowerUp = null;
     this.powerUps = createPowerUpState();
     this.turboSpeedFactor = 1;
@@ -840,7 +895,28 @@ export class GameEngine {
     this.rocket.rotation *= Math.exp(-12 * dt);
     const speed = this.getVictoryScenerySpeed();
     this.advanceScenery(dt, speed / SPEED.start, speed);
+    this.advanceVictoryTraffic(dt);
     this.render();
+  }
+
+  advanceVictoryTraffic(dt) {
+    for (const obstacle of this.obstacles) {
+      if (!obstacle.alive) continue;
+      obstacle.update(dt);
+      if (obstacle.shatterRemaining > 0) this.updateObstacleShatter(obstacle, dt);
+    }
+    for (const collectible of this.collectibles) collectible.update(dt, this.reducedMotion);
+    if (this.mysteryBox?.alive) this.mysteryBox.update(dt);
+    for (const laser of this.answerLasers) {
+      const previousY = laser.y;
+      laser.update(dt);
+      if (laser.alive && laser.fadeOutElapsedMs !== null) laser.y += laser.speed * dt;
+      const answer = this.answers.find((candidate) => candidate.lane === laser.lane && candidate.alive);
+      if (answer) answer.y += laser.y - previousY;
+    }
+    this.obstacles = cullOffscreen(this.obstacles, this.view.height);
+    this.collectibles = cullOffscreen(this.collectibles, this.view.height);
+    this.updateParticles(dt);
   }
 
   getVictoryScenerySpeed() {
@@ -935,11 +1011,8 @@ export class GameEngine {
       const streakSpeed = this.victoryLaunchMs === null ? this.getFlightSpeed() : this.getVictoryScenerySpeed();
       renderSpeedStreaks(ctx, this.speedStreaks, session.planet.theme.accent, streakSpeed);
     }
-    if (this.victoryLaunchMs !== null) {
-      this.renderVictoryLaunch();
-      return;
-    }
-    const flashAlpha = this.columnFlashRemainingMs > 0
+    const launching = this.victoryLaunchMs !== null;
+    const flashAlpha = !launching && this.columnFlashRemainingMs > 0
       ? 0.65 + (this.reducedMotion ? 0 : Math.max(0, Math.sin(this.elapsedMs * 0.012)) * 0.12)
       : 0;
     renderLaneColumns(ctx, view.width, view.height, {
@@ -950,13 +1023,13 @@ export class GameEngine {
       flashAlpha,
     });
     for (const obstacle of this.obstacles) {
-      if (obstacle.alive) obstacle.render(ctx);
+      if (obstacle.alive) obstacle.render(ctx, launching ? this.victoryObstaclesFrozen : this.powerUps.freezeMs > 0);
     }
     for (const collectible of this.collectibles) collectible.render(ctx, this.reducedMotion);
     if (this.mysteryBox?.alive) this.mysteryBox.render(ctx);
     if (this.currentRound?.status === "animating-correct" && !this.reducedMotion) {
       this.currentRound.selectedAnswer?.renderPerspective(ctx, this.answerAnimationElapsedMs / QUESTION_TIMING.perspectiveAnimationMs, view.height, this.flightAccessibility);
-    } else if (this.currentRound?.status === "awaiting-resolution") {
+    } else if (launching || this.currentRound?.status === "awaiting-resolution") {
       for (const answer of this.answers) if (answer.alive) answer.render(ctx, this.flightAccessibility);
     }
     for (const laser of this.answerLasers) laser.render(ctx, this.reducedMotion, this.flightAccessibility.numberedAnswers);
@@ -972,11 +1045,23 @@ export class GameEngine {
           if (point === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         }
         ctx.closePath(); ctx.fill();
+      } else if (particle.color === "#b4efff") {
+        const { x, y, size } = particle;
+        ctx.moveTo(x, y - size * 1.5);
+        ctx.lineTo(x + size, y);
+        ctx.lineTo(x - size * .5, y + size);
+        ctx.closePath();
+        ctx.fill();
       } else {
         ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     }
+    if (launching) {
+      this.renderVictoryLaunch();
+      return;
+    }
+    this.renderScorePopups();
     this.renderPowerUpRocketEffects();
     if (this.outcome === "defeat") {
       if (this.explosionImage?.complete && this.explosionImage.naturalWidth > 0) {
@@ -1002,7 +1087,7 @@ export class GameEngine {
     if (this.powerUps.rouletteMs > 0 || this.powerUpReveal) this.renderPowerRoulette();
     if (this.showHitboxes) {
       for (const obstacle of this.obstacles) {
-        if (obstacle.alive) this.renderCollisionBox(obstacle.collisionBox, "#f97316");
+        if (obstacle.isDamaging) this.renderCollisionBox(this.powerUps.freezeMs > 0 ? obstacle.iceBounds : obstacle.collisionBox, "#f97316");
       }
       for (const collectible of this.collectibles) {
         if (!collectible.alive) continue;

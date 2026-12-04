@@ -36,6 +36,6 @@ export const STORAGE_IMAGES = [
 
 let preloading;
 export function preloadStorageAssets(ImageConstructor = globalThis.Image) {
-  preloading ??= preloadImages(STORAGE_IMAGES, { ImageConstructor });
+  preloading ??= preloadImages(STORAGE_IMAGES, { ImageConstructor, retain: ImageConstructor === globalThis.Image });
   return preloading;
 }

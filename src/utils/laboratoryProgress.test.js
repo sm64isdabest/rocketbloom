@@ -30,11 +30,13 @@ test("dois avanços pendentes precisam de cuidados em ordem e o sorteio se mant�
   assert.equal(laboratory.completeLaboratoryCare(revisited, "earth", "earth-3", "water"), revisited);
 
   const tended = laboratory.completeLaboratoryCare(revisited, "earth", "earth-2", "water");
+  assert.equal(tended.gold.total, 5);
   assert.equal(tended.plantGrowthStages[earth.plantId], 1);
   assert.equal(laboratory.completeLaboratoryCare(tended, "earth", "earth-2", "water"), tended);
   const next = laboratory.prepareLaboratoryVisit(tended, "earth", () => 0);
   assert.equal(next.laboratoryActivities["earth-3"], "bees", "o estágio seguinte sorteia um cuidado diferente");
   const mature = laboratory.completeLaboratoryCare(next, "earth", "earth-3", "bees");
+  assert.equal(mature.gold.total, 10);
   assert.equal(mature.plantGrowthStages[earth.plantId], 2);
   assert.equal(laboratory.hasLaboratoryAttention(mature), false);
 });

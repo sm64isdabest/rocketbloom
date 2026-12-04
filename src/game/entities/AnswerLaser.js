@@ -1,3 +1,4 @@
+import { getProjectImage } from "../../utils/preloadImages.js";
 const FRAME_DURATION_MS = 100;
 const FADE_OUT_DURATION_MS = 280;
 const STEP_TRACE_MS = 45;
@@ -10,18 +11,10 @@ export const LASER_SHEETS = {
   "#FFFFFF": "/assets/lasers/white.webp",
 };
 
-const sheets = new Map();
-
 function getLaserSheet(color, basePath = import.meta.env?.BASE_URL ?? "/") {
   const path = LASER_SHEETS[color];
-  if (!path || typeof Image === "undefined") return null;
-  const normalizedBase = basePath.endsWith("/") ? basePath : `${basePath}/`;
-  if (!sheets.has(color)) {
-    const image = new Image();
-    image.src = `${normalizedBase}${path.slice(1)}`;
-    sheets.set(color, image);
-  }
-  return sheets.get(color);
+  const base = basePath.endsWith("/") ? basePath : basePath + "/";
+  return path ? getProjectImage(base + path.slice(1)) : null;
 }
 
 export class AnswerLaser {

@@ -1,16 +1,9 @@
+import { getProjectImage } from "../../utils/preloadImages.js";
 const APP_BASE = import.meta.env?.BASE_URL ?? "/";
 const SPRITE_FILES = { coin: "coin.webp" };
-const SPRITE_IMAGES = new Map();
-
 function getSprite(kind) {
   const filename = SPRITE_FILES[kind];
-  if (!filename || typeof Image === "undefined") return null;
-  if (!SPRITE_IMAGES.has(kind)) {
-    const image = new Image();
-    image.src = `${APP_BASE}assets/collectibles/${filename}`;
-    SPRITE_IMAGES.set(kind, image);
-  }
-  return SPRITE_IMAGES.get(kind);
+  return filename ? getProjectImage(APP_BASE + "assets/collectibles/" + filename) : null;
 }
 
 export class Collectible {
