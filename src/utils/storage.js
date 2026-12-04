@@ -42,6 +42,7 @@ export function createDefaultProgress() {
       showVaultDecorations: true,
       rocketCosmetics: {},
       controlMode: "pointer",
+      verticalFlight: false,
     },
   };
 }
@@ -162,6 +163,7 @@ export function loadProgress(providedStorage) {
             ROCKET_COSMETICS.filter(({ id }) => parsed.settings?.rocketCosmetics?.[id] === true).map(({ id }) => [id, true]),
           ),
           controlMode: parsed.settings?.controlMode === "keyboard" ? "keyboard" : "pointer",
+          verticalFlight: parsed.settings?.verticalFlight === true,
         },
       },
       error: null,

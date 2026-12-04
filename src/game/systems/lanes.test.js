@@ -44,7 +44,7 @@ test("respostas ativas usam apenas bordas coloridas sem preenchimento ou rótulo
 
 test("feedback preenche toda a coluna escolhida sem tingir as demais", () => {
   const { ctx, calls } = createRecordingContext();
-  renderLaneColumns(ctx, 320, 640, { flashLane: 2, flashColor: "#00FF00", flashAlpha: 0.4 });
+  renderLaneColumns(ctx, 320, 640, { flashLane: 2, flashColor: "#00FF00", flashAlpha: 0.4, showFlashBorder: true });
   const fills = calls.filter(({ method }) => method === "fillRect");
   assert.deepEqual(fills.map(({ args, fillStyle }) => ({ args, fillStyle })), [
     { args: [160, 0, 80, 640], fillStyle: "#00FF00" },

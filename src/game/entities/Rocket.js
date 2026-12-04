@@ -50,6 +50,7 @@ export class Rocket {
     this.x = 0;
     this.y = 0;
     this.targetX = 0;
+    this.targetY = 0;
     this.rotation = 0;
     this.damageFeedbackDurationMs = 0;
     this.damageFeedbackRemainingMs = 0;
@@ -82,23 +83,38 @@ export class Rocket {
   place(viewWidth, viewHeight) {
     this.x = viewWidth / 2 - this.width / 2;
     this.targetX = this.x;
-    this.y = viewHeight - Math.min(ROCKET.bottomOffset, viewHeight * 0.13) - this.height;
+    this.resetAltitude(viewHeight);
   }
 
-  clamp(viewWidth) {
+  resetAltitude(viewHeight) {
+    this.y = Math.max(0, viewHeight - Math.min(ROCKET.bottomOffset, viewHeight * 0.13) - this.height);
+    this.targetY = this.y;
+  }
+
+  clamp(viewWidth, viewHeight) {
     this.x = Math.max(0, Math.min(viewWidth - this.width, this.x));
     this.targetX = Math.max(0, Math.min(viewWidth - this.width, this.targetX));
+    if (viewHeight !== undefined) {
+      this.y = Math.max(0, Math.min(viewHeight - this.height, this.y));
+      this.targetY = Math.max(0, Math.min(viewHeight - this.height, this.targetY));
+    }
   }
 
-  update(dt) {
+  update(dt, verticalFlight = false) {
     const previousX = this.x;
     const delta = this.targetX - this.x;
     const maxStep = ROCKET.horizontalSpeed * dt;
-    const easedStep = delta * (1 - Math.exp(-14 * dt));
+    const easing = 1 - Math.exp(-14 * dt);
+    const easedStep = delta * easing;
     if (Math.abs(delta) <= 0.6) {
       this.x = this.targetX;
     } else {
       this.x += Math.max(-maxStep, Math.min(maxStep, easedStep));
+    }
+    if (verticalFlight) {
+      const deltaY = this.targetY - this.y;
+      this.y += Math.abs(deltaY) <= 0.6 ? deltaY
+        : Math.max(-maxStep, Math.min(maxStep, deltaY * easing));
     }
     const horizontalMovement = this.x - previousX;
     const targetRotation = Math.abs(horizontalMovement) < 0.01 ? 0 : Math.sign(horizontalMovement) * 0.12;

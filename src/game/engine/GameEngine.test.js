@@ -1454,3 +1454,28 @@ test("gelo racha no contato e se despedaça sem dano ao foguete", () => {
     engine.stop();
   });
 });
+
+test("as bordas das faixas aparecem apenas com áreas de colisão habilitadas", () => {
+  withCanvasEnvironment(({ canvas, strokeRects }) => {
+    const engine = new GameEngine(engineOptions(canvas));
+    const laneBorders = () => strokeRects.filter(({ height }) => height === engine.view.height - 1);
+    engine.render();
+    assert.equal(laneBorders().length, 0);
+    engine.showHitboxes = true;
+    engine.render();
+    assert.equal(laneBorders().length, 4);
+    engine.stop();
+  });
+});
+
+test("voo vertical aguarda a alternativa entrar na tela antes de resolver por contato", () => {
+  withCanvasEnvironment(({ canvas }) => {
+    const engine = new GameEngine(engineOptions(canvas));
+    engine.setVerticalFlight(true);
+    engine.rocket.y = 0;
+    engine.rocket.targetY = 0;
+    engine.tick(0.02);
+    assert.equal(engine.getSnapshot().answerState, "awaiting-resolution");
+    engine.stop();
+  });
+});

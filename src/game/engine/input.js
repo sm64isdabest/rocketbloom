@@ -5,9 +5,11 @@ const TAP_TOLERANCE_PX = 8;
 export function createInputController(target, controlMode = "pointer", prepareTap, selectAnswerLane) {
   let activeControlMode = controlMode;
   let enabled = true;
+  let verticalFlight = false;
   let pauseRequested = false;
   const state = {
     pointerX: null,
+    pointerY: null,
     pointerActive: false,
     tap: null,
     keys: new Set(),
@@ -17,18 +19,16 @@ export function createInputController(target, controlMode = "pointer", prepareTa
     if (!enabled || event.isPrimary === false || (event.button ?? 0) !== 0) return;
     state.pointerActive = true;
     state.pointerX = event.clientX;
+    state.pointerY = event.clientY;
     state.tap = { x: event.clientX, y: event.clientY, id: event.pointerId, commit: prepareTap?.(event.clientX, event.clientY) };
     target.setPointerCapture?.(event.pointerId);
   };
 
   const onPointerMove = (event) => {
     if (!enabled || event.isPrimary === false) return;
-    if (!state.pointerActive && event.pointerType === "mouse") {
+    if (state.pointerActive || event.pointerType === "mouse") {
       state.pointerX = event.clientX;
-      return;
-    }
-    if (state.pointerActive) {
-      state.pointerX = event.clientX;
+      state.pointerY = event.clientY;
     }
     if (state.tap && Math.hypot(event.clientX - state.tap.x, event.clientY - state.tap.y) > TAP_TOLERANCE_PX) {
       state.tap = null;
@@ -58,7 +58,8 @@ export function createInputController(target, controlMode = "pointer", prepareTa
       event.preventDefault();
       return;
     }
-    if (["ArrowLeft", "ArrowRight", "Escape"].includes(event.key)) event.preventDefault();
+    if (["ArrowLeft", "ArrowRight", "Escape"].includes(event.key)
+      || (verticalFlight && ["ArrowUp", "ArrowDown"].includes(event.key))) event.preventDefault();
     if (event.key === "Escape" || event.key.toLowerCase() === "p") {
       pauseRequested ||= !event.repeat;
       return;
@@ -89,14 +90,17 @@ export function createInputController(target, controlMode = "pointer", prepareTa
       if (activeControlMode === nextControlMode) return;
       activeControlMode = nextControlMode;
       state.pointerX = null;
+      state.pointerY = null;
       cancelPointer();
     },
+    setVerticalFlight(nextValue) { verticalFlight = nextValue; },
     setEnabled(nextEnabled) {
       enabled = nextEnabled;
       if (!enabled) {
         pauseRequested = false;
         state.keys.clear();
         state.pointerX = null;
+        state.pointerY = null;
         cancelPointer();
       }
     },
@@ -107,6 +111,11 @@ export function createInputController(target, controlMode = "pointer", prepareTa
         const nextX = localX - rocket.width / 2;
         if (Math.abs(nextX - rocket.x) > INPUT.pointerDeadZone) {
           rocket.targetX = nextX;
+        }
+        if (verticalFlight && Number.isFinite(state.pointerY)) {
+          const localY = ((state.pointerY - rect.top) / rect.height) * (canvas.clientHeight ?? rect.height) / scale;
+          const nextY = localY - rocket.height / 2;
+          if (Math.abs(nextY - rocket.y) > INPUT.pointerDeadZone) rocket.targetY = nextY;
         }
       }
 
@@ -119,6 +128,11 @@ export function createInputController(target, controlMode = "pointer", prepareTa
       }
       if (keyboardDir !== 0) {
         rocket.targetX += keyboardDir * ROCKET.keyboardStep * dt;
+      }
+      if (verticalFlight) {
+        const up = state.keys.has("ArrowUp") || state.keys.has("w") || state.keys.has("W");
+        const down = state.keys.has("ArrowDown") || state.keys.has("s") || state.keys.has("S");
+        rocket.targetY += (Number(down) - Number(up)) * ROCKET.keyboardStep * dt;
       }
     },
     wantsPause() {

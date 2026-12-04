@@ -1,3 +1,4 @@
+import { ScreenControls } from "../components/ScreenControls.jsx";
 import { useEffect, useRef, useState } from "react";
 import { GameIcon } from "../components/GameIcon.jsx";
 import "../styles/onboarding.css";
@@ -48,6 +49,7 @@ export function EarthFlightTutorial({ controlMode, onStart, onBack }) {
         <button className="btn btn--ghost" type="button" onClick={onBack}>Voltar à seleção</button>
         <button className="btn" type="button" ref={startButtonRef} data-menu-start onClick={() => onStart(touchOnly ? "pointer" : mode)}>Começar voo</button>
       </div>
+      <ScreenControls modal />
     </dialog>
   );
 }

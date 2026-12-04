@@ -1,3 +1,4 @@
+import { ScreenControls } from "../components/ScreenControls.jsx";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { playGameSound } from "../game/audio/audioManager.js";
 import { getProjectImage } from "../utils/preloadImages.js";
@@ -462,6 +463,7 @@ export function PlantCareGame({ gameId, planetName, plantName, currentPlantImage
           {!reducedMotion && <canvas ref={rewardCanvas} className="plant-care__reward" aria-hidden="true" />}
         </>
       ) : <Play plantImage={currentPlantImage} plantName={plantName} backdrop={game.backdrop} onFinish={finish} />}
+      <ScreenControls modal />
     </dialog>
   );
 }

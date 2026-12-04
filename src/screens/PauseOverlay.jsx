@@ -1,3 +1,4 @@
+import { ScreenControls } from "../components/ScreenControls.jsx";
 import { useState } from "react";
 import { getMenuAssetUrl } from "./menuModel.js";
 import { getPauseActions, getPauseAssetUrl } from "./pauseModel.js";
@@ -9,8 +10,8 @@ export function PauseOverlay({ onResume, onQuit, onSettings, onTapRocket, reduce
   const actions = getPauseActions({ onQuit, onResume, onSettings });
 
   return (
-    <div className="pause-overlay">
-      <section className="pause-popup" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+    <div className="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <section className="pause-popup">
         <h2 id="pause-title">Jogo pausado</h2>
         <button
           type="button"
@@ -29,12 +30,13 @@ export function PauseOverlay({ onResume, onQuit, onSettings, onTapRocket, reduce
         </button>
         <nav className="pause-popup__actions" aria-label="Ações da fase pausada">
           {actions.map(({ id, label, asset, onClick }) => (
-            <button key={id} type="button" className="pause-popup__action" data-menu-start={id === "resume" || undefined} onClick={onClick} aria-label={label} title={label}>
+            <button key={id} type="button" className={"pause-popup__action pause-popup__action--" + id} data-menu-start={id === "resume" || undefined} onClick={onClick} aria-label={label} title={label}>
               <img src={id === "settings" ? getMenuAssetUrl(asset, APP_BASE) : getPauseAssetUrl(asset, APP_BASE)} alt="" />
             </button>
           ))}
         </nav>
       </section>
+      <ScreenControls modal />
     </div>
   );
 }

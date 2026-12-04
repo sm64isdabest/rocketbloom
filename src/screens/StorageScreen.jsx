@@ -1,3 +1,4 @@
+import { ScreenControls } from "../components/ScreenControls.jsx";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { preloadStorageAssets, VAULT_BUTTON_ART } from "../assets/storageAssets.js";
 import { StorageArt } from "../components/StorageArt.jsx";
@@ -258,6 +259,7 @@ export function StorageScreen({ gold, equippedCosmetics, onToggleCosmetic, showD
             );
           })}
         </ul>
+        <ScreenControls modal />
       </dialog>
     </main>
   );

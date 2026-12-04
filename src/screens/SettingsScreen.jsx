@@ -1,3 +1,4 @@
+import { ScreenControls } from "../components/ScreenControls.jsx";
 import { useEffect, useId, useRef, useState } from "react";
 import { GameIcon } from "../components/GameIcon.jsx";
 import { AUDIO } from "../game/config/gameConfig.js";
@@ -27,6 +28,7 @@ export function SettingsScreen({ progress, onBack, onChange, onResetProgress }) 
   const interfaceSoundsVolume = clampAudioVolume(progress.settings.interfaceSoundsVolume ?? fallbackInterfaceSounds);
   const muteAll = progress.settings.muteAll === true;
   const reducedMotion = progress.settings.reducedMotion === true;
+  const verticalFlight = progress.settings.verticalFlight === true;
   const showHitboxes = progress.settings.showHitboxes === true;
 
   useEffect(() => {
@@ -73,10 +75,10 @@ export function SettingsScreen({ progress, onBack, onChange, onResetProgress }) 
   };
 
   return (
-    <div className="settings-overlay" onMouseDown={(event) => {
+    <div className="settings-overlay" role="dialog" aria-modal="true" aria-labelledby={ids + "-title"} onMouseDown={(event) => {
       if (event.target === event.currentTarget) onBack();
     }}>
-      <section className="settings-popup" role="dialog" aria-modal="true" aria-labelledby={`${ids}-title`}>
+      <section className="settings-popup">
         <h1 id={`${ids}-title`} className="sr-only">Configurações</h1>
         <button type="button" className="settings-popup__close" onClick={onBack} aria-label="Fechar configurações" autoFocus>
           <img src={getMenuAssetUrl("close.webp", APP_BASE)} alt="" />
@@ -209,6 +211,16 @@ export function SettingsScreen({ progress, onBack, onChange, onResetProgress }) 
                 <GameIcon name="keyboard" className="control-option__icon" /><b>Teclado</b><small>Use as setas esquerda e direita ou A e D para pilotar</small>
               </button>
             </div>
+            <div className="settings-popup__accessibility">
+              <div>
+                <h3 id={ids + "-vertical-flight"}>Movimento vertical</h3>
+                <p className="settings-popup__description">Suba e desça com o mouse ou toque no modo ponteiro. No teclado, use ↑ e ↓ ou W e S.</p>
+              </div>
+              <button type="button" role="switch" aria-checked={verticalFlight} aria-labelledby={ids + "-vertical-flight"}
+                className={verticalFlight ? "toggle is-on" : "toggle"} onClick={() => onChange({ verticalFlight: !verticalFlight })}>
+                <span />{verticalFlight ? "Ligado" : "Desligado"}
+              </button>
+            </div>
             <p className="settings-popup__note">Pausar a missão: Esc ou P.</p>
           </section> : null}
 
@@ -246,7 +258,7 @@ export function SettingsScreen({ progress, onBack, onChange, onResetProgress }) 
             <div>
               <p className="settings-popup__section-label">VISUALIZAÇÃO</p>
               <h2 id={`${ids}-hitboxes`}>Áreas de colisão</h2>
-              <p className="settings-popup__description">Mostra os limites de colisão do foguete, itens e obstáculos nas fases.</p>
+              <p className="settings-popup__description">Mostra os limites de colisão do foguete, itens, obstáculos e faixas de resposta nas fases.</p>
             </div>
             <button type="button" role="switch" aria-checked={showHitboxes} aria-labelledby={`${ids}-hitboxes`} className={`toggle ${showHitboxes ? "is-on" : ""}`} onClick={() => onChange({ showHitboxes: !showHitboxes })}>
               <span />{showHitboxes ? "Ligado" : "Desligado"}
@@ -298,8 +310,10 @@ export function SettingsScreen({ progress, onBack, onChange, onResetProgress }) 
             <button type="button" className="btn btn--ghost" onClick={() => resetDialog.current.close()}>Cancelar</button>
             <button type="button" className="btn settings-reset-button" onClick={confirmReset}>Apagar progresso</button>
           </div>
+          <ScreenControls modal />
         </dialog>
       </section>
+      <ScreenControls modal />
     </div>
   );
 }

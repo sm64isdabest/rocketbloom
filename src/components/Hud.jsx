@@ -1,12 +1,11 @@
 import { GameIcon } from "./GameIcon.jsx";
-import { MuteButton } from "./MuteButton.jsx";
 import { ENDLESS } from "../game/config/gameConfig.js";
 import { getActiveQuestion, getHudAssetUrl, getPowerUpAssetUrl, getStageProgressPercent } from "./hudModel.js";
 
 const APP_BASE = import.meta.env?.BASE_URL ?? "/";
 const numberFormat = new Intl.NumberFormat("pt-BR");
 
-export function Hud({ snapshot, endless, endlessIcon, numberedAnswers, muted, onToggleMute, onPause }) {
+export function Hud({ snapshot, endless, endlessIcon, numberedAnswers, onPause }) {
   const activeQuestion = getActiveQuestion(snapshot);
   const stageProgress = getStageProgressPercent(snapshot);
   const lives = snapshot?.lives ?? ENDLESS.lives;
@@ -44,7 +43,6 @@ export function Hud({ snapshot, endless, endlessIcon, numberedAnswers, muted, on
           </div>
         ) : null}
         <div className="hud__actions">
-          <MuteButton className="hud__control" muted={muted} onToggle={onToggleMute} />
           <button type="button" className="hud__control" data-menu-start onClick={onPause} aria-label="Pausar fase">
             <GameIcon name="pause" />
           </button>

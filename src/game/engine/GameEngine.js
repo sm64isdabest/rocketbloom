@@ -43,7 +43,7 @@ function clamp(value, min, max) {
 }
 
 export class GameEngine {
-  constructor({ canvas, backdrop, session, cosmetics, controlMode = "pointer", reducedMotion = false, flightAccessibility = {}, showHitboxes = false, onHud, onPauseRequest, onOutcome, onVictoryLaunchComplete, rng = Math.random, runId = makeRunId(), explosionImage, bubbleImage, initialQuestionDelayMs = 3000 }) {
+  constructor({ canvas, backdrop, session, cosmetics, controlMode = "pointer", verticalFlight = false, reducedMotion = false, flightAccessibility = {}, showHitboxes = false, onHud, onPauseRequest, onOutcome, onVictoryLaunchComplete, rng = Math.random, runId = makeRunId(), explosionImage, bubbleImage, initialQuestionDelayMs = 3000 }) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
     this.backdrop = backdrop;
@@ -54,6 +54,7 @@ export class GameEngine {
     this.reducedMotion = reducedMotion;
     this.flightAccessibility = flightAccessibility;
     this.showHitboxes = showHitboxes;
+    this.verticalFlight = verticalFlight;
     this.onHud = onHud;
     this.onPauseRequest = onPauseRequest;
     this.onOutcome = onOutcome;
@@ -127,6 +128,7 @@ export class GameEngine {
     this.currentRound = null;
     this.input = createInputController(canvas, controlMode,
       (x, y) => this.prepareAnswerSelection(x, y), (lane) => this.selectAnswerLane(lane));
+    this.input.setVerticalFlight(verticalFlight);
     this.loop = createGameLoop((dt, frameSeconds) => this.tick(dt, frameSeconds));
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.onVisibilityChange = () => {
@@ -159,13 +161,19 @@ export class GameEngine {
   }
 
   resize() {
+    const previousHeight = this.view.height;
     this.view = fitCanvasToContainer(this.canvas);
     this.resizeBackdrop();
-    if (!this.rocket.x && !this.rocket.y) {
+    if (!previousHeight) {
       this.rocket.place(this.view.width, this.view.height);
     } else {
-      this.rocket.y = this.view.height - Math.min(96, this.view.height * 0.13) - this.rocket.height;
-      this.rocket.clamp(this.view.width);
+      if (this.verticalFlight) {
+        const oldTravel = Math.max(1, previousHeight - this.rocket.height);
+        const travel = Math.max(0, this.view.height - this.rocket.height);
+        this.rocket.y *= travel / oldTravel;
+        this.rocket.targetY *= travel / oldTravel;
+      } else this.rocket.resetAltitude(this.view.height);
+      this.rocket.clamp(this.view.width, this.view.height);
     }
     this.stars = createStarfield(70, this.view.width, this.view.height, this.session.planet.theme.starAlpha, this.rng);
     this.speedStreaks = createSpeedStreaks(54, this.view.width, this.view.height, this.rng);
@@ -230,6 +238,14 @@ export class GameEngine {
 
   setControlMode(controlMode) {
     this.input.setControlMode(controlMode);
+  }
+
+  setVerticalFlight(enabled) {
+    if (this.verticalFlight === enabled) return;
+    this.verticalFlight = enabled;
+    this.input.setVerticalFlight(enabled);
+    if (!enabled) this.rocket.resetAltitude(this.view.height);
+    this.render();
   }
 
   setDebugSpeed(speed) {
@@ -356,8 +372,8 @@ export class GameEngine {
     this.turboSpeedFactor += (turboTarget - this.turboSpeedFactor) * (1 - Math.exp(-frameSeconds / 0.45));
     if (rouletteWasActive && this.powerUps.rouletteMs <= 0) this.revealPendingPowerUp();
     this.input.apply(this.rocket, this.canvas, frameSeconds, this.view.scale);
-    this.rocket.clamp(this.view.width);
-    this.rocket.update(frameSeconds);
+    this.rocket.clamp(this.view.width, this.verticalFlight ? this.view.height : undefined);
+    this.rocket.update(frameSeconds, this.verticalFlight);
     this.rocket.updateDamageFeedback(frameSeconds);
     if (!this.endless && !this.godmode && this.getFlightSpeed() <= SPEED.criticalThreshold) {
       this.speed = Math.max(SPEED.min, this.speed - SPEED.criticalLossPerSecond * frameSeconds);
@@ -429,7 +445,8 @@ export class GameEngine {
           answer.x = laser.x + (laser.width - answer.width) / 2;
           answer.y = laser.y - answer.height - 8;
         }
-        if (rocketLane === laser.lane && aabbOverlaps(this.rocket, laser)) {
+        const canReachAnswer = !this.verticalFlight || (answer && answer.y >= 0);
+        if (canReachAnswer && rocketLane === laser.lane && aabbOverlaps(this.rocket, laser)) {
           this.spawnParticles(
             this.rocket.x + this.rocket.width / 2,
             this.rocket.y + this.rocket.height / 2,
@@ -684,7 +701,7 @@ export class GameEngine {
     this.scorePopups.push({
       points, color, age: 0,
       x: clamp(this.rocket.x + this.rocket.width / 2 + offsetX, 34, this.view.width - 34),
-      y: this.rocket.y - 12,
+      y: Math.max(68, this.rocket.y - 12),
     });
   }
 
@@ -1016,7 +1033,8 @@ export class GameEngine {
       ? 0.65 + (this.reducedMotion ? 0 : Math.max(0, Math.sin(this.elapsedMs * 0.012)) * 0.12)
       : 0;
     renderLaneColumns(ctx, view.width, view.height, {
-      visible: this.currentRound?.status === "awaiting-resolution",
+      visible: this.showHitboxes && this.currentRound?.status === "awaiting-resolution",
+      showFlashBorder: this.showHitboxes,
       highContrast: this.flightAccessibility.highContrast,
       flashLane: this.columnFlashLane,
       flashColor: this.columnFlashColor,

@@ -44,8 +44,12 @@ test("repetir uma fase já vencida não repete o indicador de desbloqueio", () =
 });
 
 test("a próxima fase segue a ordem da campanha e termina em Netuno", () => {
-  assert.deepEqual(getNextCampaignStage("earth-1"), { planetId: "earth", stageId: "earth-2", label: "Próximo Nível" });
-  assert.deepEqual(getNextCampaignStage("earth-3"), { planetId: "mars", stageId: "mars-1", label: "Próximo Planeta" });
+  assert.equal(getNextCampaignStage("earth-1"), null);
+  assert.equal(getNextCampaignStage("earth-2"), null);
+  assert.equal(getNextCampaignStage("earth-3"), null);
+  assert.equal(getNextCampaignStage("mars-1"), null);
+  assert.deepEqual(getNextCampaignStage("mars-2"), { planetId: "mars", stageId: "mars-3", label: "Próximo Nível" });
+  assert.deepEqual(getNextCampaignStage("mars-3"), { planetId: "saturn", stageId: "saturn-1", label: "Próximo Planeta" });
   assert.equal(getNextCampaignStage("neptune-3"), null);
   assert.equal(getNextCampaignStage(null), null);
 });

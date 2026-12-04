@@ -29,7 +29,7 @@ import { hasLoadedAllImages, preloadImages } from "./utils/preloadImages.js";
 import { canPlayEndless } from "./screens/planetSelectorModel.js";
 import { DebugMenu } from "./screens/DebugMenu.jsx";
 import { addDebugCoins, completeDebugStage, isDebugShortcut, unlockAllPlanets, uncompleteDebugStage } from "./utils/debugTools.js";
-import { FullscreenButton } from "./components/FullscreenButton.jsx";
+import { ScreenControls, ScreenControlsContext } from "./components/ScreenControls.jsx";
 import { getEquippedRocketCosmetics, ROCKET_COSMETICS } from "./game/config/goldConfig.js";
 import { canWatchCampaignEnding, FINAL_CAMPAIGN_STAGE, getNextCampaignStage, getOutcomeReturn, shouldGuideEndless } from "./utils/outcomeFlow.js";
 import { initialNavigationContext, navigationContextReducer } from "./utils/navigationContext.js";
@@ -63,7 +63,8 @@ export default function App() {
   const [outcomeSnapshot, setOutcomeSnapshot] = useState(null);
   const [systemReducedMotion, setSystemReducedMotion] = useState(false);
   const reducedMotion = Boolean(progress?.settings.reducedMotion || systemReducedMotion);
-  const muted = progress?.settings.muteAll === true;
+  const [bootMuted, setBootMuted] = useState(false);
+  const muted = progress ? progress.settings.muteAll === true : bootMuted;
   const [completionStageId, setCompletionStageId] = useState(null);
   const [laboratoryPlanetId, setLaboratoryPlanetId] = useState(null);
   const hudRef = useRef(null);
@@ -242,8 +243,11 @@ export default function App() {
     setOutcomeSnapshot(null);
     hudRef.current = null;
     if (mode === "campaign" && stageId === EARTH_TUTORIAL_STAGE_ID && !progress.onboarding.earthTutorialSeen) {
-      setScreen(SCREEN.FLIGHT_TUTORIAL);
-      return;
+      if (selectionGuide !== "first-flight") {
+        setScreen(SCREEN.FLIGHT_TUTORIAL);
+        return;
+      }
+      persist((current) => ({ ...current, onboarding: { ...current.onboarding, earthTutorialSeen: true } }));
     }
     setSelectionGuide(null);
     setScreen(reducedMotion ? SCREEN.PLAYING : SCREEN.FLIGHT_INTRO);
@@ -434,7 +438,8 @@ export default function App() {
     window.requestAnimationFrame(() => settingsTrigger.current?.focus());
   }, []);
 
-  const toggleMute = () => patchSettings({ muteAll: !muted });
+  const toggleMute = () => progress ? patchSettings({ muteAll: !muted }) : setBootMuted((current) => !current);
+  const screenControls = { muted, toggleMute };
 
   const resetCampaign = () => {
     const result = resetProgress();
@@ -523,10 +528,10 @@ export default function App() {
   ) : null;
 
   if (fatal || screen === SCREEN.ERROR) {
-    return <><FullscreenButton /><ErrorScreen message={fatal || bootError || "Erro ao iniciar o RocketBloom."} onRetry={() => window.location.reload()} />{debugMenu}</>;
+    return <ScreenControlsContext.Provider value={screenControls}><ScreenControls /><ErrorScreen message={fatal || bootError || "Erro ao iniciar o RocketBloom."} onRetry={() => window.location.reload()} />{debugMenu}</ScreenControlsContext.Provider>;
   }
-  if (!progress || screen === SCREEN.BOOT) return <><FullscreenButton /><BootScreen progress={assetProgress} baseUrl={APP_BASE}
-    onSkip={() => setSkipBoot(true)} onRetry={() => window.location.reload()} />{debugMenu}</>;
+  if (!progress || screen === SCREEN.BOOT) return <ScreenControlsContext.Provider value={screenControls}><ScreenControls /><BootScreen progress={assetProgress} baseUrl={APP_BASE}
+    onSkip={() => setSkipBoot(true)} onRetry={() => window.location.reload()} />{debugMenu}</ScreenControlsContext.Provider>;
 
   const planet = run ? getPlanetById(run.planetId) : null;
   const nextCampaignStage = screen === SCREEN.VICTORY ? getNextCampaignStage(outcomeSnapshot?.stageId) : null;
@@ -545,10 +550,8 @@ export default function App() {
     return { ...current, settings: { ...current.settings, rocketCosmetics } };
   });
   return (
-    <>
-    <FullscreenButton
-      hidden={settingsOpen || debugOpen || Boolean(activeSelectionGuide) || [SCREEN.CAMPAIGN_ENDING, SCREEN.FLIGHT_TUTORIAL, SCREEN.FLIGHT_INTRO, SCREEN.PLAYING, SCREEN.VICTORY_LAUNCH].includes(screen)
-      || (screen === SCREEN.MENU && menuPage === SCREEN.COMMAND)} />
+    <ScreenControlsContext.Provider value={screenControls}>
+    <ScreenControls />
     <div
       className={`app-shell ${reducedMotion ? "motion-reduced" : ""}`}
       onClickCapture={(event) => {
@@ -561,8 +564,6 @@ export default function App() {
         <MenuScreen
           progress={progress}
           warning={warning}
-          muted={muted}
-          onToggleMute={toggleMute}
           onPlay={openCampaign}
           onSettings={openSettings}
         />
@@ -606,8 +607,6 @@ export default function App() {
           reducedMotion={reducedMotion}
           onMarkPlanetSeen={markPlanetSeen}
           onSettings={openSettings}
-          muted={muted}
-          onToggleMute={toggleMute}
           onCommandRoom={enterLaboratory}
           onSelectionChange={(planetId, selectedStageId) => dispatchNavigationContext({ type: "select-stage", planetId, selectedStageId })}
         />
@@ -633,14 +632,13 @@ export default function App() {
           mode={run.mode}
           cosmetics={equippedCosmetics}
           controlMode={progress.settings.controlMode}
+          verticalFlight={progress.settings.verticalFlight}
           reducedMotion={reducedMotion}
           flightAccessibility={{
             largeText: progress.settings.largeFlightText,
             highContrast: progress.settings.highContrastFlight,
             numberedAnswers: progress.settings.numberedAnswers,
           }}
-          muted={muted}
-          onToggleMute={toggleMute}
           introducing={screen === SCREEN.FLIGHT_INTRO}
           launching={screen === SCREEN.VICTORY_LAUNCH}
           showHitboxes={progress.settings.showHitboxes}
@@ -688,6 +686,6 @@ export default function App() {
       ) : null}
       {debugMenu}
     </div>
-    </>
+    </ScreenControlsContext.Provider>
   );
 }

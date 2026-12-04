@@ -54,13 +54,15 @@ export function useInterfaceNavigation() {
       if (active?.matches("textarea, [contenteditable='true'], input:not([type='range'], [type='radio'], [type='checkbox'])")) return;
       const modal = document.querySelector("dialog[open]")
         ?? [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].at(-1);
-      if (!modal && direction?.[0] && document.querySelector("[data-flight-active]") && !active?.matches(CONTROL_SELECTOR)) return;
+      if (!modal && direction && document.querySelector("[data-flight-active]")) return;
       const scope = modal ?? document.querySelector("[data-guided]") ?? document;
-      const controls = getControls(scope);
+      const globalControls = !modal && scope !== document
+        ? document.querySelector(".screen-controls--global") : null;
+      const controls = [...(globalControls ? getControls(globalControls) : []), ...getControls(scope)];
       if (controls.length === 0) return;
       const current = controls.includes(active) ? active : null;
       const initial = controls.find((control) => control.hasAttribute("data-menu-start"))
-        ?? controls.find((control) => !control.classList.contains("fullscreen-float")) ?? controls[0];
+        ?? controls.find((control) => !control.closest(".screen-controls")) ?? controls[0];
 
       if (key === "tab") {
         if (scope === document || modal instanceof HTMLDialogElement) return;

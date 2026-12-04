@@ -177,3 +177,32 @@ test("atalhos de resposta enviam a faixa física e ignoram modificadores e repet
     input.destroy();
   });
 });
+
+test("movimento vertical é opcional e acompanha teclado e ponteiro nas coordenadas do voo", () => {
+  withInputEnvironment(({ listeners, canvasListeners, target, canvas }) => {
+    const input = createInputController(target, "keyboard");
+    const rocket = new Rocket();
+    rocket.place(390, 780);
+    const startY = rocket.y;
+    listeners.get("keydown")({ key: "ArrowUp", preventDefault() {} });
+    input.apply(rocket, canvas, 0.2, 320 / 390);
+    rocket.update(0.2);
+    assert.equal(rocket.y, startY);
+    input.setVerticalFlight(true);
+    input.apply(rocket, canvas, 0.2, 320 / 390);
+    rocket.update(0.2, true);
+    assert.ok(rocket.y < startY);
+    listeners.get("keyup")({ key: "ArrowUp" });
+    input.setControlMode("pointer");
+    canvasListeners.get("pointermove")({ clientX: 260, clientY: 160, pointerType: "mouse" });
+    input.apply(rocket, canvas, 0.1, 320 / 390);
+    assert.equal(rocket.targetY, 195 - rocket.height / 2);
+    rocket.targetY = -500;
+    rocket.clamp(390, 780);
+    assert.equal(rocket.targetY, 0);
+    rocket.targetY = 9999;
+    rocket.clamp(390, 780);
+    assert.equal(rocket.targetY, 780 - rocket.height);
+    input.destroy();
+  });
+});

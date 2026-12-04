@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { GameIcon } from "../components/GameIcon.jsx";
-import { MuteButton } from "../components/MuteButton.jsx";
 import { PLANETS } from "../game/data/planets.js";
 import { EARTH_TUTORIAL_STAGE_ID } from "../game/data/missionIntro.js";
 import { playGameSound } from "../game/audio/audioManager.js";
@@ -40,7 +39,7 @@ const stageStatusLabel = (stage) => {
 };
 
 export function PlanetsScreen({ progress, completedStageId, preferredPlanetId, preferredStageId, onBack, onPlay, onPlayEndless,
-  onMarkPlanetSeen, onSettings, muted, onToggleMute, onCommandRoom, onSelectionChange, onPlanetChange, reducedMotion, selectionGuide, storageButtonRef, onStorage, onCampaignEnding }) {
+  onMarkPlanetSeen, onSettings, onCommandRoom, onSelectionChange, onPlanetChange, reducedMotion, selectionGuide, storageButtonRef, onStorage, onCampaignEnding }) {
   const validPreferredPlanetId = selectionGuide === "endless" ? "mars"
     : PLANETS.some(({ id }) => id === preferredPlanetId) ? preferredPlanetId : null;
   const initialPlanetId = validPreferredPlanetId ?? getPlanetIdForStage(completedStageId) ?? getInitialExpandedPlanetId(progress) ?? PLANETS[0]?.id ?? null;
@@ -94,6 +93,10 @@ export function PlanetsScreen({ progress, completedStageId, preferredPlanetId, p
     const { id: stageId } = stage;
     setEndlessSelected(false);
     setOrbitTargetElement(activeStageElementRef, targetElement);
+    if (showFirstStageHint && stageId === EARTH_TUTORIAL_STAGE_ID) {
+      onPlay(planet.id, stageId);
+      return;
+    }
     if (getStageClickAction(selectedStageId, stageId) === "select") {
       getBackgroundImage(planet.id);
       setSelectedStageId(stageId);
@@ -181,7 +184,6 @@ export function PlanetsScreen({ progress, completedStageId, preferredPlanetId, p
             <button type="button" className="phase-selection-back" inert={guideActive} onClick={onBack} aria-label="Voltar ao menu" title="Voltar ao menu">
               <img src={getPauseAssetUrl(RETURN_ICON_FILE, APP_BASE)} alt="" />
             </button>
-            <MuteButton muted={muted} onToggle={onToggleMute} inert={guideActive} />
             <button type="button" className="phase-selection-settings" inert={guideActive} onClick={onSettings} aria-label="Abrir configurações" title="Configurações">
               <img src={getMenuAssetUrl("settings.webp", APP_BASE)} alt="" aria-hidden="true" />
             </button>
@@ -204,7 +206,7 @@ export function PlanetsScreen({ progress, completedStageId, preferredPlanetId, p
             const [x, y] = STAGE_POSITIONS[planet.id]?.[stageIndex] ?? [0, 0];
             const current = activeStage?.id === stage.id;
             const guided = showFirstStageHint && stage.id === EARTH_TUTORIAL_STAGE_ID;
-            const next = current;
+            const next = current && stage.id !== EARTH_TUTORIAL_STAGE_ID;
             return (
               <li
                 key={stage.id}
@@ -226,7 +228,7 @@ export function PlanetsScreen({ progress, completedStageId, preferredPlanetId, p
                   aria-current={current ? "step" : undefined}
                   aria-describedby={guided ? "phase-selection-guide-hint" : undefined}
                   aria-pressed={selectedStageId === stage.id}
-                  aria-label={`${planet.name}, fase ${stageIndex + 1}, ${stageStatusLabel(stage)}, ${selectedStageId === stage.id ? "selecionada, clique novamente para entrar" : "clique para selecionar"}`}
+                  aria-label={`${planet.name}, fase ${stageIndex + 1}, ${stageStatusLabel(stage)}, ${guided ? "clique para decolar" : selectedStageId === stage.id ? "selecionada, clique novamente para entrar" : "clique para selecionar"}`}
                   onClick={(event) => launchStage(stage, event.currentTarget)}
                 >
                   <img
@@ -300,8 +302,7 @@ export function PlanetsScreen({ progress, completedStageId, preferredPlanetId, p
           message="Experimente o Modo Infinito da Terra!" />}
         <p className="visually-hidden" aria-live="polite">{planet.name}. {model.unlocked ? model.progressLabel : "Planeta bloqueado."}</p>
         {showFirstStageHint ? (
-          <PhaseSelectionGuide kind="stage" targetRef={firstStageRef} message={selectedStageId === EARTH_TUTORIAL_STAGE_ID
-            ? "Selecione de novo para decolar!" : "Selecione o Nível 1 da Terra!"} />
+          <PhaseSelectionGuide kind="stage" targetRef={firstStageRef} message="Selecione o Nível 1 da Terra!" />
         ) : null}
         {showLaboratoryGuide ? (
           <PhaseSelectionGuide kind="laboratory" targetRef={laboratoryButtonRef} message="Abra o Laboratório para cuidar da planta!" />

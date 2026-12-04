@@ -1,3 +1,4 @@
+import { ScreenControls } from "../components/ScreenControls.jsx";
 import { useId, useRef, useState } from "react";
 import { AUDIO } from "../game/config/gameConfig.js";
 import { PLANETS } from "../game/data/planets.js";
@@ -80,10 +81,10 @@ export function DebugMenu({ progress, run, controls, canGrantRunCoins, onClose, 
   };
 
   return (
-    <div className="debug-menu__overlay" onMouseDown={(event) => {
+    <div className="debug-menu__overlay" role="dialog" aria-modal="true" aria-labelledby={ids + "-title"} onMouseDown={(event) => {
       if (event.target === event.currentTarget) onClose();
     }}>
-      <section className="debug-menu" role="dialog" aria-modal="true" aria-labelledby={`${ids}-title`}>
+      <section className="debug-menu">
         <header className="debug-menu__header">
           <div><p className="debug-menu__eyebrow">ROCKETBLOOM · FERRAMENTAS INTERNAS</p><h1 id={`${ids}-title`}>Menu de debug</h1></div>
           <button type="button" className="debug-menu__close" onClick={onClose} autoFocus aria-label="Fechar menu de debug">
@@ -188,6 +189,7 @@ export function DebugMenu({ progress, run, controls, canGrantRunCoins, onClose, 
         </div>
         <footer className="debug-menu__footer"><span>Atalho: <kbd>Q</kbd> + <kbd>P</kbd></span><span>Fechar: <kbd>Esc</kbd></span></footer>
       </section>
+      <ScreenControls modal />
     </div>
   );
 }

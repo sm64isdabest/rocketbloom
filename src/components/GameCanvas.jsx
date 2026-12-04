@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { GameEngine } from "../game/engine/GameEngine.js";
 
-export function GameCanvas({ backdropRef, session, cosmetics, controlMode, reducedMotion = false, flightAccessibility, showHitboxes = false, running, onHud, onPauseRequest, onOutcome, onVictoryLaunchComplete, onEngineRef }) {
+export function GameCanvas({ backdropRef, session, cosmetics, controlMode, verticalFlight = false, reducedMotion = false, flightAccessibility, showHitboxes = false, running, onHud, onPauseRequest, onOutcome, onVictoryLaunchComplete, onEngineRef }) {
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
   const runningRef = useRef(running);
@@ -23,6 +23,7 @@ export function GameCanvas({ backdropRef, session, cosmetics, controlMode, reduc
       session,
       cosmetics: cosmeticsRef.current,
       controlMode,
+      verticalFlight,
       reducedMotion,
       flightAccessibility,
       showHitboxes,
@@ -47,6 +48,10 @@ export function GameCanvas({ backdropRef, session, cosmetics, controlMode, reduc
   useEffect(() => {
     engineRef.current?.setControlMode(controlMode);
   }, [controlMode]);
+
+  useEffect(() => {
+    engineRef.current?.setVerticalFlight(verticalFlight);
+  }, [verticalFlight]);
 
   useEffect(() => {
     if (engineRef.current) engineRef.current.reducedMotion = reducedMotion;

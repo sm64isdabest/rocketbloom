@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { GameIcon } from "./GameIcon.jsx";
 
-export function FullscreenButton({ hidden = false }) {
+export function FullscreenButton() {
   const [isFullscreen, setIsFullscreen] = useState(Boolean(document.fullscreenElement));
 
   useEffect(() => {
@@ -18,8 +18,6 @@ export function FullscreenButton({ hidden = false }) {
       // Fullscreen can be unavailable or denied by the browser.
     }
   };
-
-  if (hidden) return null;
 
   const label = isFullscreen ? "Sair da tela cheia" : "Entrar em tela cheia";
   return (

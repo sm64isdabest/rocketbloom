@@ -6,8 +6,8 @@ import { useGameSession } from "../hooks/useGameSession.js";
 
 const APP_BASE = import.meta.env.BASE_URL;
 
-export function PlayScreen({ planetId, stageId, mode, cosmetics, controlMode, reducedMotion, flightAccessibility = {}, showHitboxes = false, paused, showHud = true,
-  introducing, launching, muted, onToggleMute, onPause, onHudRef, onOutcome, onVictoryLaunchComplete, onEngineRef }) {
+export function PlayScreen({ planetId, stageId, mode, cosmetics, controlMode, verticalFlight, reducedMotion, flightAccessibility = {}, showHitboxes = false, paused, showHud = true,
+  introducing, launching, onPause, onHudRef, onOutcome, onVictoryLaunchComplete, onEngineRef }) {
   const session = useGameSession(planetId, stageId, mode);
   const [snapshot, setSnapshot] = useState(null);
   const backdropRef = useRef(null);
@@ -41,6 +41,7 @@ export function PlayScreen({ planetId, stageId, mode, cosmetics, controlMode, re
           session={session}
           cosmetics={cosmetics}
           controlMode={controlMode}
+          verticalFlight={verticalFlight}
           reducedMotion={reducedMotion}
           flightAccessibility={flightAccessibility}
           showHitboxes={showHitboxes}
@@ -64,7 +65,7 @@ export function PlayScreen({ planetId, stageId, mode, cosmetics, controlMode, re
             </>
           )}
           <Hud snapshot={snapshot} endless={mode === "endless"} endlessIcon={session.planet.endlessIcon}
-            numberedAnswers={flightAccessibility.numberedAnswers} muted={muted} onToggleMute={onToggleMute} onPause={onPause} />
+            numberedAnswers={flightAccessibility.numberedAnswers} onPause={onPause} />
         </div>
       )}
       {introducing ? (

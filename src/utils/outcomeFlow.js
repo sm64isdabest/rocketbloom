@@ -15,9 +15,10 @@ export function getOutcomeReturn(outcome, snapshot) {
 
 export function getNextCampaignStage(stageId) {
   const planetIndex = PLANETS.findIndex(({ stages }) => stages.some(({ id }) => id === stageId));
-  if (planetIndex < 0) return null;
+  if (planetIndex < 1) return null;
   const planet = PLANETS[planetIndex];
   const stageIndex = planet.stages.findIndex(({ id }) => id === stageId);
+  if (planet.id === "mars" && stageIndex === 0) return null;
   const nextStage = planet.stages[stageIndex + 1];
   if (nextStage) return { planetId: planet.id, stageId: nextStage.id, label: "Próximo Nível" };
   const nextPlanet = PLANETS[planetIndex + 1];
